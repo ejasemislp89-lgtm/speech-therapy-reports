@@ -689,7 +689,11 @@ function renderDay(visits, outId, editable) {
   ].concat(s.byM.card ? [['کارتخوان (بانک نامشخص)', fa(s.byM.card), 'text-amber-700']] : []).map((c) => '<div class="card p-3 text-center"><div class="text-xs text-gray-500 mb-1">' + c[0] + '</div><div class="font-extrabold ' + c[2] + ' num">' + c[1] + '</div></div>').join('');
 
   const rowsT = [...s.byT.entries()].sort((a, b) => b[1].sum - a[1].sum).map(([id, t]) =>
-    '<tr><td class="font-bold">' + esc(thName(id)) + '</td><td class="num">' + fa(t.count) + '</td><td class="num">' + fa(t.sum) + '</td><td class="num text-red-600">' + (t.unpaid ? fa(t.unpaid) : '—') + '</td></tr>').join('');
+    '<tr><td class="font-bold"><button type="button" data-thl="' + id + '" class="text-blue-800 underline decoration-dotted font-bold">' + esc(thName(id)) + ' ▾</button></td><td class="num">' + fa(t.count) + '</td><td class="num">' + fa(t.sum) + '</td><td class="num text-red-600">' + (t.unpaid ? fa(t.unpaid) : '—') + '</td></tr>' +
+    '<tr data-thlrow="' + id + '" class="hidden"><td colspan="4" class="bg-blue-50"><ol class="list-decimal pr-5 py-1 text-sm">' +
+      visits.filter((v) => v.therapist_id === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((v) =>
+        '<li class="py-0.5"><b>' + esc(v.patient_name) + '</b> <span class="text-gray-500">· ' + esc(v.service_name || '—') + ' · ' + esc(timeLabel(v.created_at)) + (v.pay_method === 'unpaid' ? ' · <span class="text-red-600">پرداخت‌نشده</span>' : '') + '</span></li>').join('') +
+    '</ol></td></tr>').join('');
 
   const list = visits.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const rows = list.map((v) => '<tr>' +
@@ -709,6 +713,11 @@ function renderDay(visits, outId, editable) {
       (rowsT || '<tr><td colspan="4" class="text-center text-gray-400 py-4">مراجعه‌ای ثبت نشده است</td></tr>') + '</tbody></table></div></div>' +
     '<div class="card p-4"><h3 class="font-extrabold text-blue-900 mb-2">فهرست مراجعه‌ها (' + fa(list.length) + ')</h3><div class="overflow-x-auto"><table class="t"><thead><tr><th class="no-print"></th><th>ساعت</th><th>درمانگر</th><th>مراجع</th><th>خدمت</th><th>مبلغ</th><th>پرداخت</th><th>نوع</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="8" class="text-center text-gray-400 py-4">—</td></tr>') + '</tbody></table></div></div>';
+  $(outId).onclick = (e) => {
+    const b = e.target.closest('button[data-thl]'); if (!b) return;
+    const r = $(outId).querySelector('tr[data-thlrow="' + b.dataset.thl + '"]'); if (!r) return;
+    const open = r.classList.toggle('hidden') === false; b.textContent = b.textContent.replace(/[▾▴]/, open ? '▴' : '▾');
+  };
 }
 async function visitsOfDay(iso) { return fetchAll('/rest/v1/acc_visits?select=*&visit_date=eq.' + iso + '&order=created_at.asc'); }
 
