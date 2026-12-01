@@ -1289,7 +1289,7 @@ function refreshClientList() {
   dl.innerHTML = [...clientNames].sort().slice(0, 500).map((n) => '<option value="' + esc(n) + '">').join('');
 }
 const pkLast = makeJPicker('cf-last'), pkNext = makeJPicker('cf-next');
-const keyOf = (s) => String(s || '').replace(/‌/g, '').replace(/\s+/g, ' ').trim();
+const keyOf = (s) => String(s || '').replace(/‌/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
 
 async function fetchChurn() { churnCases = await fetchAll('/rest/v1/churn_cases?select=*&order=updated_at.desc'); return churnCases; }
 
@@ -1304,8 +1304,13 @@ async function buildAuto() {
     m.set(k, r);
   });
   const t = todayISO(), days = +$('c-days').value;
+  // روزهایی که اصلاً مراجعه‌ای ثبت نشده (۳ روز پشت‌سرهم یا بیشتر) از شمارش غیبت کم می‌شود
+  const dset = [...new Set(rows.map((v) => v.visit_date))].sort(); const gaps = [];
+  for (let i = 1; i < dset.length; i++) { const g = diffDays(dset[i], dset[i - 1]) - 1; if (g >= 3) gaps.push([dset[i - 1], dset[i], g]); }
+  if (dset.length) { const g = diffDays(t, dset[dset.length - 1]) - 1; if (g >= 3) gaps.push([dset[dset.length - 1], t, g]); }
+  const away = (last) => { let d = diffDays(t, last); gaps.forEach(([a, b, g]) => { if (a >= last) d -= g; }); return d; };
   churnAuto = [...m.entries()]
-    .filter(([, r]) => r.sessions >= 2 && diffDays(t, r.last) >= days)
+    .filter(([, r]) => r.sessions >= 2 && away(r.last) >= days)
     .map(([k, r]) => ({ key: k, client_name: r.name, therapist_id: r.tid, sessions: r.sessions, last_visit: r.last, auto: true }));
   rows.forEach((v) => { if (v.patient_name) clientNames.add(v.patient_name); });
 }
