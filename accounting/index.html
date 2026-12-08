@@ -67,6 +67,14 @@
   details.fold > summary { cursor:pointer; list-style:none; font-weight:800; color:#6b7280; padding:.6rem .9rem; background:#f3f4f6; border-radius:.8rem; margin-bottom:.5rem; display:flex; justify-content:space-between; }
   details.fold > summary::-webkit-details-marker { display:none; }
   details.fold[open] > summary { color:#1e3a8a; }
+  /* --- کارهای امروز --- */
+  #tasks-out { max-width: 42rem; margin: 0 auto; }
+  .tk { display:flex; gap:.7rem; align-items:flex-start; background:#fff; border:1px solid #e5e7eb; border-right:4px solid #f59e0b; border-radius:.9rem; padding:.7rem .8rem; margin-bottom:.5rem; }
+  .tk.late { border-right-color:#dc2626; } .tk.later { border-right-color:#cbd5e1; } .tk.done { border-right-color:#16a34a; background:#f9fafb; }
+  .tk .ck { flex:none; width:2rem; height:2rem; border-radius:.6rem; border:2px solid #cbd5e1; background:#fff; font-size:1.1rem; display:flex; align-items:center; justify-content:center; color:#fff; }
+  .tk.done .ck { background:#16a34a; border-color:#16a34a; } .tk.done .tt { text-decoration:line-through; color:#9ca3af; }
+  .tk .tt { font-weight:800; color:#111827; } .tk .tn { font-size:.85rem; color:#4b5563; margin-top:.15rem; white-space:pre-wrap; } .tk .tm { font-size:.72rem; color:#9ca3af; margin-top:.25rem; }
+  .tk .xd { flex:none; color:#9ca3af; font-size:1.1rem; padding:.1rem .4rem; }
   .qbtn { padding: .3rem .7rem; border-radius: .5rem; font-weight: 700; font-size: .8rem; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
   @media print {
     body { background: #fff; }
@@ -121,6 +129,7 @@
 
   <nav id="tabs" class="no-print flex gap-2 overflow-x-auto pb-2 mb-4">
     <button class="tabbtn on" data-tab="entry">ثبت امروز</button>
+    <button class="tabbtn" data-tab="tasks">📝 کارهای امروز<span id="tasks-badge" class="badge hidden"></span></button>
     <button class="tabbtn" data-tab="intake">📞 مراجعین جدید<span id="intake-badge" class="badge hidden"></span></button>
     <button class="tabbtn" data-tab="churn">📉 ریزش مراجعین<span id="churn-badge" class="badge hidden"></span></button>
     <button class="tabbtn admin-only" data-tab="day">گزارش روزانه</button>
@@ -130,6 +139,7 @@
 
   <!-- ---- ثبت امروز ---- -->
   <section id="tab-entry">
+    <button id="tasks-banner" type="button" class="hidden no-print w-full card p-3 mb-3 text-right border-2 border-blue-300 bg-blue-50"></button>
     <button id="intake-banner" type="button" class="hidden no-print w-full card p-3 mb-4 text-right border-2 border-amber-300 bg-amber-50"></button>
     <div class="card p-4 mb-4 no-print">
       <div class="flex items-center justify-between mb-3">
@@ -155,6 +165,25 @@
       </form>
     </div>
     <div id="entry-out"></div>
+  </section>
+
+  <!-- ---- کارهای امروز ---- -->
+  <section id="tab-tasks" class="hidden">
+    <div class="card p-4 mb-4 no-print" style="max-width:42rem;margin-inline:auto">
+      <form id="tk-form" class="space-y-2" autocomplete="off">
+        <input id="tk-title" class="inp" placeholder="کار یا یادداشت را بنویسید... (مثلاً: به مادر آقای فلانی زنگ بزن)" required maxlength="200">
+        <textarea id="tk-note" class="inp" rows="2" placeholder="توضیح (اختیاری)"></textarea>
+        <div class="flex flex-wrap items-end gap-2">
+          <div><label class="lbl">برای چه روزی</label>
+            <select id="tk-when" class="inp"><option value="0">امروز</option><option value="1">فردا</option><option value="2">پس‌فردا</option><option value="x">تاریخ دیگر...</option></select></div>
+          <div id="tk-date-box" class="hidden"><label class="lbl">تاریخ</label><div id="tk-date" class="grid grid-cols-3 gap-1"></div></div>
+          <div id="tk-for-box" class="admin-only"><label class="lbl">برای</label>
+            <select id="tk-for" class="inp"><option value="secretary">منشی</option><option value="admin">فقط خودم</option><option value="all">همه</option></select></div>
+          <button class="bg-green-600 hover:bg-green-700 text-white font-extrabold px-6 py-2.5 rounded-xl mr-auto" type="submit">＋ ثبت</button>
+        </div>
+      </form>
+    </div>
+    <div id="tasks-out"></div>
   </section>
 
   <!-- ---- مراجعین جدید ---- -->
@@ -653,9 +682,10 @@ $('logout-btn').addEventListener('click', doLogout);
 
 /* ---------------- تب‌ها ---------------- */
 function showTab(name) {
-  ['entry', 'intake', 'churn', 'day', 'month', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+  ['entry', 'tasks', 'intake', 'churn', 'day', 'month', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
   document.querySelectorAll('#tabs .tabbtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-  if (name === 'entry') { loadEntryDay(); refreshIntakeBadge(); }
+  if (name === 'entry') { loadEntryDay(); refreshIntakeBadge(); refreshTasksBadge(); }
+  if (name === 'tasks') loadTasks();
   if (name === 'intake') loadIntake();
   if (name === 'churn') loadChurn();
   if (name === 'day') loadDayReport();
@@ -1473,6 +1503,79 @@ $('cf-del').addEventListener('click', async () => {
   try { await api('/rest/v1/churn_cases?id=eq.' + c.id, { method: 'DELETE' }); closeChurn(); toast('حذف شد'); await loadChurn(); }
   catch (err) { toast('حذف نشد: ' + err.message, false); }
 });
+
+
+/* ===================================================================
+   کارهای امروز: یادداشت و کار برای منشی (و مدیر)
+   =================================================================== */
+let tasks = [];
+const pkTask = makeJPicker('tk-date');
+const FOR_LBL = { secretary: 'برای منشی', admin: 'فقط مدیر', all: 'همه' };
+async function fetchTasks() {
+  const since = addDaysISO(todayISO(), -7);
+  tasks = await api('/rest/v1/acc_tasks?select=*&or=(done.eq.false,done_at.gte.' + since + 'T00:00:00)&order=due_date.asc,id.asc&limit=500');
+  return tasks;
+}
+function openTaskCount() { const t = todayISO(); return tasks.filter((x) => !x.done && x.due_date <= t).length; }
+function updateTasksBadge() {
+  const n = openTaskCount(); const b = $('tasks-badge'); b.textContent = toFa(n); b.classList.toggle('hidden', n === 0);
+  const ban = $('tasks-banner');
+  if (n > 0) { ban.innerHTML = '<div class="font-extrabold text-blue-900">📝 ' + toFa(n) + ' کار برای امروز</div><div class="text-sm text-blue-800 mt-0.5">برای دیدن بزنید</div>'; ban.classList.remove('hidden'); }
+  else ban.classList.add('hidden');
+}
+async function refreshTasksBadge() { try { await fetchTasks(); updateTasksBadge(); } catch (e) { /* جدول هنوز ساخته نشده */ } }
+function taskCard(x, kind) {
+  const meta = [x.due_date !== todayISO() ? weekdayOf(x.due_date) + ' ' + jalaliLabel(x.due_date) : '', role === 'admin' ? FOR_LBL[x.for_role] : '',
+    x.done ? '✔ انجام شد' : ''].filter(Boolean).join(' · ');
+  const canDel = role === 'admin' || (x.created_by && session && x.created_by === session.email);
+  return '<div class="tk ' + kind + '"><button type="button" class="ck" data-tk="toggle" data-id="' + x.id + '" aria-label="انجام شد">' + (x.done ? '✓' : '') + '</button>' +
+    '<div class="min-w-0 flex-1"><div class="tt">' + esc(x.title) + '</div>' + (x.note ? '<div class="tn">' + esc(x.note) + '</div>' : '') +
+    (meta ? '<div class="tm">' + meta + '</div>' : '') + '</div>' +
+    (canDel ? '<button type="button" class="xd" data-tk="del" data-id="' + x.id + '" aria-label="حذف">✕</button>' : '') + '</div>';
+}
+function renderTasks() {
+  const t = todayISO(); const open = tasks.filter((x) => !x.done);
+  const late = open.filter((x) => x.due_date < t), now = open.filter((x) => x.due_date === t), later = open.filter((x) => x.due_date > t);
+  const done = tasks.filter((x) => x.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
+  const sec = (title, list, kind) => list.length ? '<div class="isec"><h3>' + title + ' <i>' + toFa(list.length) + '</i></h3>' + list.map((x) => taskCard(x, kind)).join('') + '</div>' : '';
+  $('tasks-out').innerHTML =
+    sec('⏰ عقب‌افتاده', late, 'late') +
+    '<div class="isec"><h3>📌 امروز <i>' + toFa(now.length) + '</i></h3>' + (now.length ? now.map((x) => taskCard(x, '')).join('') : '<p class="text-sm text-gray-400 card p-3">کاری برای امروز نیست 👌</p>') + '</div>' +
+    sec('🗓 روزهای بعد', later, 'later') +
+    (done.length ? '<details class="fold isec"><summary><span>✔ انجام‌شده‌ها (۷ روز اخیر)</span><span>' + toFa(done.length) + '</span></summary>' + done.map((x) => taskCard(x, 'done')).join('') + '</details>' : '');
+}
+async function loadTasks() {
+  $('tasks-out').innerHTML = '<p class="text-center text-gray-500 p-6">در حال بارگذاری...</p>';
+  try { await fetchTasks(); updateTasksBadge(); renderTasks(); }
+  catch (err) { $('tasks-out').innerHTML = '<p class="card p-4 text-center text-red-600">خطا در خواندن کارها: ' + esc(err.message) + '</p>'; }
+}
+$('tk-when').addEventListener('change', () => { const x = $('tk-when').value === 'x'; $('tk-date-box').classList.toggle('hidden', !x); if (x) pkTask.set(todayISO()); });
+$('tk-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = $('tk-title').value.trim(); if (!title) return;
+  const w = $('tk-when').value; const due = w === 'x' ? pkTask.get() : addDaysISO(todayISO(), +w);
+  const body = { title, note: $('tk-note').value.trim() || null, due_date: due, for_role: role === 'admin' ? $('tk-for').value : 'secretary' };
+  try {
+    await api('/rest/v1/acc_tasks', { method: 'POST', headers: { Prefer: 'return=minimal' }, body });
+    $('tk-title').value = ''; $('tk-note').value = ''; $('tk-when').value = '0'; $('tk-date-box').classList.add('hidden');
+    toast('✔ ثبت شد'); await loadTasks();
+  } catch (err) { toast('ثبت نشد: ' + err.message, false); }
+});
+$('tasks-out').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-tk]'); if (!b) return;
+  const x = tasks.find((k) => k.id === +b.dataset.id); if (!x) return;
+  try {
+    if (b.dataset.tk === 'toggle') {
+      await api('/rest/v1/acc_tasks?id=eq.' + x.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+        body: x.done ? { done: false, done_at: null, done_by: null } : { done: true, done_at: new Date().toISOString(), done_by: session ? session.email : null } });
+    } else if (b.dataset.tk === 'del') {
+      if (!confirm('«' + x.title + '» حذف شود؟')) return;
+      await api('/rest/v1/acc_tasks?id=eq.' + x.id, { method: 'DELETE' });
+    }
+    await fetchTasks(); updateTasksBadge(); renderTasks();
+  } catch (err) { toast('انجام نشد: ' + err.message, false); }
+});
+$('tasks-banner').addEventListener('click', () => showTab('tasks'));
 
 /* ---------------- شروع ---------------- */
 (async function boot() {
