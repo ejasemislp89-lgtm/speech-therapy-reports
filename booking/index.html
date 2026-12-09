@@ -273,6 +273,16 @@ const rememberTid = (id) => { lastTid = id; try { localStorage.setItem('sch_last
 const thName = (id) => { const t = therapists.find(x => x.id === id); return t ? t.name : '—'; };
 
 async function loadTherapists(){ therapists = await api('/rest/v1/sch_therapists?select=*&order=sort.asc,id.asc'); }
+/* شماره‌ی اتاق هر درمانگر (۱ تا ۸) */
+let rooms = new Map();
+async function loadRooms(){ try { const rs = await api('/rest/v1/sch_rooms?select=*'); rooms = new Map(rs.map(r => [r.therapist_id, r.room])); } catch(err){ rooms = new Map(); } }
+const roomCell = (t) => {
+  const cur = rooms.get(t.id) || '';
+  if(role !== 'admin' && role !== 'secretary') return cur ? '<div class="text-xs text-gray-600">اتاق '+toFa(cur)+'</div>' : '';
+  let o = '<option value="">— اتاق —</option>';
+  for(let i=1;i<=8;i++) o += '<option value="'+i+'"'+(i===cur?' selected':'')+'>اتاق '+toFa(i)+'</option>';
+  return '<select class="room-sel inp text-xs py-0.5" data-room="'+t.id+'" aria-label="شماره اتاق">'+o+'</select>';
+};
 
 /* ---------------- ورود ---------------- */
 function showApp(show){ $('login-view').classList.toggle('hidden', show); $('app-view').classList.toggle('hidden', !show); }
@@ -286,6 +296,7 @@ async function startApp(){
   document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', role !== 'admin'));
   showApp(true);
   try { await loadTherapists(); } catch(err){ $('day-out').innerHTML = errHTML(err); return; }
+  await loadRooms();
   $('th-pick').innerHTML = therapists.map(t => '<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
   initDatePicker(); showTab('day');
 }
@@ -299,6 +310,16 @@ $('login-form').addEventListener('submit', async (e) => {
   finally { btn.disabled=false; btn.textContent='ورود'; }
 });
 $('logout-btn').addEventListener('click', doLogout);
+$('day-out').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select.room-sel'); if(!sel) return;
+  const tid = +sel.dataset.room, val = sel.value ? +sel.value : null;
+  try {
+    if(val) await api('/rest/v1/sch_rooms?on_conflict=therapist_id', { method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' }, body:{ therapist_id: tid, room: val, updated_at: new Date().toISOString(), updated_by: session ? session.email : null } });
+    else await api('/rest/v1/sch_rooms?therapist_id=eq.'+tid, { method:'DELETE' });
+    if(val) rooms.set(tid, val); else rooms.delete(tid);
+    toast('اتاق '+(val ? toFa(val) : 'حذف شد')+' برای '+thName(tid)+' ثبت شد');
+  } catch(err){ toast('ثبت نشد: '+err.message, false); sel.value = rooms.get(tid) || ''; }
+});
 
 /* ---------------- تب‌ها ---------------- */
 function showTab(name){
@@ -377,7 +398,7 @@ function renderDay(){
   const head = '<tr><th class="w-24">ساعت</th>' + act.map(t => {
     const c = counters(dayRows.filter(r => r.therapist_id === t.id));
     return '<th class="wk"><div>'+esc(t.name)+'</div><div class="text-xs font-normal text-gray-500">'
-      + toFa(c.filled)+' نوبت · '+toFa(c.sure)+' قطعی'+(c.cancel?' · '+toFa(c.cancel)+' کنسل':'')+'</div><div class="text-xs font-extrabold text-green-700">✅ '+toFa(c.arrived)+' حاضر</div></th>'; }).join('') + '</tr>';
+      + toFa(c.filled)+' نوبت · '+toFa(c.sure)+' قطعی'+(c.cancel?' · '+toFa(c.cancel)+' کنسل':'')+'</div><div class="text-xs font-extrabold text-green-700">✅ '+toFa(c.arrived)+' حاضر</div><div class="mt-1">'+roomCell(t)+'</div></th>'; }).join('') + '</tr>';
   const body = SLOTS.map((s, idx) => {
     const i = idx + 1;
     return '<tr><td class="num text-xs text-gray-600 whitespace-nowrap font-bold">'+toFa(s)+'</td>'
