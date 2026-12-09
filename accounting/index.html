@@ -74,6 +74,9 @@
   .tk .ck { flex:none; width:2rem; height:2rem; border-radius:.6rem; border:2px solid #cbd5e1; background:#fff; font-size:1.1rem; display:flex; align-items:center; justify-content:center; color:#fff; }
   .tk.done .ck { background:#16a34a; border-color:#16a34a; } .tk.done .tt { text-decoration:line-through; color:#9ca3af; }
   .tk .tt { font-weight:800; color:#111827; } .tk .tn { font-size:.85rem; color:#4b5563; margin-top:.15rem; white-space:pre-wrap; } .tk .tm { font-size:.72rem; color:#9ca3af; margin-top:.25rem; }
+  .tk .rn { margin-top:.4rem; font-size:.85rem; color:#1f2937; background:#fffbeb; border-radius:.5rem; padding:.35rem .5rem; white-space:pre-wrap; }
+  .tk .rbtn { margin-top:.35rem; font-size:.78rem; font-weight:700; color:#1d4ed8; }
+  .tk .rbox { margin-top:.4rem; display:none; } .tk .rbox.on { display:block; }
   .tk .xd { flex:none; color:#9ca3af; font-size:1.1rem; padding:.1rem .4rem; }
   .qbtn { padding: .3rem .7rem; border-radius: .5rem; font-weight: 700; font-size: .8rem; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
   @media print {
@@ -1530,7 +1533,12 @@ function taskCard(x, kind) {
   const canDel = role === 'admin' || (x.created_by && session && x.created_by === session.email);
   return '<div class="tk ' + kind + '"><button type="button" class="ck" data-tk="toggle" data-id="' + x.id + '" aria-label="انجام شد">' + (x.done ? '✓' : '') + '</button>' +
     '<div class="min-w-0 flex-1"><div class="tt">' + esc(x.title) + '</div>' + (x.note ? '<div class="tn">' + esc(x.note) + '</div>' : '') +
-    (meta ? '<div class="tm">' + meta + '</div>' : '') + '</div>' +
+    (meta ? '<div class="tm">' + meta + '</div>' : '') +
+    (x.result_note ? '<div class="rn">✏️ ' + esc(x.result_note) + '</div>' : '') +
+    '<button type="button" class="rbtn" data-tk="res" data-id="' + x.id + '">' + (x.result_note ? '✏️ ویرایش توضیح' : '＋ توضیح بنویس') + '</button>' +
+    '<div class="rbox"><textarea class="inp text-sm" rows="2" placeholder="توضیح منشی (مثلاً: زنگ زدم، جواب نداد / انجام شد با...)">' + esc(x.result_note || '') + '</textarea>' +
+    '<div class="flex gap-2 mt-1"><button type="button" class="bg-blue-700 text-white text-sm font-bold px-4 py-1.5 rounded-lg" data-tk="savres" data-id="' + x.id + '">ذخیره توضیح</button>' +
+    '<button type="button" class="text-sm text-gray-500 px-2" data-tk="res" data-id="' + x.id + '">انصراف</button></div></div>' +
     (canDel ? '<button type="button" class="xd" data-tk="del" data-id="' + x.id + '" aria-label="حذف">✕</button>' : '') + '</div>';
 }
 function renderTasks() {
@@ -1564,7 +1572,14 @@ $('tk-form').addEventListener('submit', async (e) => {
 $('tasks-out').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-tk]'); if (!b) return;
   const x = tasks.find((k) => k.id === +b.dataset.id); if (!x) return;
+  if (b.dataset.tk === 'res') { const box = b.closest('.tk').querySelector('.rbox'); box.classList.toggle('on'); if (box.classList.contains('on')) box.querySelector('textarea').focus(); return; }
   try {
+    if (b.dataset.tk === 'savres') {
+      const txt = b.closest('.rbox').querySelector('textarea').value.trim();
+      await api('/rest/v1/acc_tasks?id=eq.' + x.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+        body: { result_note: txt || null, result_at: txt ? new Date().toISOString() : null, result_by: txt && session ? session.email : null } });
+      toast('توضیح ذخیره شد'); await fetchTasks(); updateTasksBadge(); renderTasks(); return;
+    }
     if (b.dataset.tk === 'toggle') {
       await api('/rest/v1/acc_tasks?id=eq.' + x.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
         body: x.done ? { done: false, done_at: null, done_by: null } : { done: true, done_at: new Date().toISOString(), done_by: session ? session.email : null } });
