@@ -1542,7 +1542,7 @@ function taskCard(x, kind) {
     '<button type="button" class="rbtn" data-tk="res" data-id="' + x.id + '">' + (x.result_note ? '✏️ ویرایش توضیح' : '＋ توضیح بنویس') + '</button>' +
     '<div class="rbox"><textarea class="inp text-sm" rows="2" placeholder="توضیح منشی (مثلاً: زنگ زدم، جواب نداد / انجام شد با...)">' + esc(x.result_note || '') + '</textarea>' +
     '<div class="flex gap-2 mt-1"><button type="button" class="bg-blue-700 text-white text-sm font-bold px-4 py-1.5 rounded-lg" data-tk="savres" data-id="' + x.id + '">ذخیره توضیح</button>' +
-    '<button type="button" class="text-sm text-gray-500 px-2" data-tk="res" data-id="' + x.id + '">انصراف</button></div></div>' +
+    '<button type="button" class="text-sm text-gray-500 px-2" data-tk="res" data-id="' + x.id + '">انصراف</button></div></div></div>' +
     (canDel ? '<button type="button" class="xd" data-tk="del" data-id="' + x.id + '" aria-label="حذف">✕</button>' : '') + '</div>';
 }
 let tkView = 'open';
