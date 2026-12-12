@@ -172,8 +172,13 @@
 
   <!-- ---- کارهای امروز ---- -->
   <section id="tab-tasks" class="hidden">
-    <div class="card p-4 mb-4 no-print" style="max-width:42rem;margin-inline:auto">
-      <form id="tk-form" class="space-y-2" autocomplete="off">
+    <div class="no-print" style="max-width:42rem;margin-inline:auto">
+      <div id="tk-chips" class="flex gap-2 overflow-x-auto pb-2 mb-2"></div>
+    </div>
+    <div id="tasks-out"></div>
+    <details id="tk-add" class="card p-0 mt-3 no-print" style="max-width:42rem;margin-inline:auto">
+      <summary class="p-3 font-extrabold text-green-700 cursor-pointer">＋ نوشتن کار یا یادداشت تازه</summary>
+      <div class="p-4 pt-0"><form id="tk-form" class="space-y-2" autocomplete="off">
         <input id="tk-title" class="inp" placeholder="کار یا یادداشت را بنویسید... (مثلاً: به مادر آقای فلانی زنگ بزن)" required maxlength="200">
         <textarea id="tk-note" class="inp" rows="2" placeholder="توضیح (اختیاری)"></textarea>
         <div class="flex flex-wrap items-end gap-2">
@@ -184,9 +189,8 @@
             <select id="tk-for" class="inp"><option value="secretary">منشی</option><option value="admin">فقط خودم</option><option value="all">همه</option></select></div>
           <button class="bg-green-600 hover:bg-green-700 text-white font-extrabold px-6 py-2.5 rounded-xl mr-auto" type="submit">＋ ثبت</button>
         </div>
-      </form>
-    </div>
-    <div id="tasks-out"></div>
+      </form></div>
+    </details>
   </section>
 
   <!-- ---- مراجعین جدید ---- -->
@@ -1541,17 +1545,25 @@ function taskCard(x, kind) {
     '<button type="button" class="text-sm text-gray-500 px-2" data-tk="res" data-id="' + x.id + '">انصراف</button></div></div>' +
     (canDel ? '<button type="button" class="xd" data-tk="del" data-id="' + x.id + '" aria-label="حذف">✕</button>' : '') + '</div>';
 }
+let tkView = 'open';
 function renderTasks() {
   const t = todayISO(); const open = tasks.filter((x) => !x.done);
   const late = open.filter((x) => x.due_date < t), now = open.filter((x) => x.due_date === t), later = open.filter((x) => x.due_date > t);
   const done = tasks.filter((x) => x.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
+  const chips = [['open', 'همه‌ی باز', open.length], ['today', 'امروز و عقب‌افتاده', late.length + now.length], ['later', 'روزهای بعد', later.length], ['done', 'انجام‌شده', done.length]];
+  $('tk-chips').innerHTML = chips.map((c) => '<button type="button" class="chip' + (tkView === c[0] ? ' on' : '') + '" data-tkv="' + c[0] + '">' + c[1] + ' <b>' + toFa(c[2]) + '</b></button>').join('');
   const sec = (title, list, kind) => list.length ? '<div class="isec"><h3>' + title + ' <i>' + toFa(list.length) + '</i></h3>' + list.map((x) => taskCard(x, kind)).join('') + '</div>' : '';
-  $('tasks-out').innerHTML =
-    sec('⏰ عقب‌افتاده', late, 'late') +
-    '<div class="isec"><h3>📌 امروز <i>' + toFa(now.length) + '</i></h3>' + (now.length ? now.map((x) => taskCard(x, '')).join('') : '<p class="text-sm text-gray-400 card p-3">کاری برای امروز نیست 👌</p>') + '</div>' +
-    sec('🗓 روزهای بعد', later, 'later') +
-    (done.length ? '<details class="fold isec"><summary><span>✔ انجام‌شده‌ها (۷ روز اخیر)</span><span>' + toFa(done.length) + '</span></summary>' + done.map((x) => taskCard(x, 'done')).join('') + '</details>' : '');
+  const empty = '<p class="text-sm text-gray-400 card p-3">کاری نیست 👌</p>';
+  let h = '';
+  if (tkView === 'open' || tkView === 'today') {
+    h += sec('⏰ عقب‌افتاده', late, 'late');
+    h += '<div class="isec"><h3>📌 امروز <i>' + toFa(now.length) + '</i></h3>' + (now.length ? now.map((x) => taskCard(x, '')).join('') : '<p class="text-sm text-gray-400 card p-3">کاری برای امروز نیست 👌</p>') + '</div>';
+  }
+  if (tkView === 'open' || tkView === 'later') h += tkView === 'later' ? (later.length ? later.map((x) => taskCard(x, 'later')).join('') : empty) : sec('🗓 روزهای بعد', later, 'later');
+  if (tkView === 'done') h += done.length ? '<div class="isec"><h3>✔ انجام‌شده‌ها (۷ روز اخیر)</h3>' + done.map((x) => taskCard(x, 'done')).join('') + '</div>' : empty;
+  $('tasks-out').innerHTML = h;
 }
+$('tk-chips').addEventListener('click', (e) => { const c = e.target.closest('[data-tkv]'); if (!c) return; tkView = c.dataset.tkv; renderTasks(); });
 async function loadTasks() {
   $('tasks-out').innerHTML = '<p class="text-center text-gray-500 p-6">در حال بارگذاری...</p>';
   try { await fetchTasks(); updateTasksBadge(); renderTasks(); }
@@ -1566,7 +1578,7 @@ $('tk-form').addEventListener('submit', async (e) => {
   try {
     await api('/rest/v1/acc_tasks', { method: 'POST', headers: { Prefer: 'return=minimal' }, body });
     $('tk-title').value = ''; $('tk-note').value = ''; $('tk-when').value = '0'; $('tk-date-box').classList.add('hidden');
-    toast('✔ ثبت شد'); await loadTasks();
+    $('tk-add').open = false; tkView = 'open'; toast('✔ ثبت شد'); await loadTasks(); $('tasks-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) { toast('ثبت نشد: ' + err.message, false); }
 });
 $('tasks-out').addEventListener('click', async (e) => {
