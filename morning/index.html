@@ -31,16 +31,19 @@
   .seg button.on-a { background: #dc2626; border-color: #dc2626; color: #fff; }
   .seg button.on-e { background: #2563eb; border-color: #2563eb; color: #fff; }
   .seg button.on-r { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .seg button.on-o { background: #0d9488; border-color: #0d9488; color: #fff; }
   .card.st-p { background: #f0fdf4; border-color: #86efac; }
+  .card.st-o { background: #f0fdfa; border-color: #5eead4; }
   .card.st-a { background: #fef2f2; border-color: #fca5a5; }
   .card.st-e { background: #eff6ff; border-color: #93c5fd; }
-  .sumbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+  .sumbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
   .sumbar button { min-height: 56px; border-radius: .75rem; border: 2px solid transparent; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
   .sumbar button b { font-size: 1.35rem; font-weight: 800; }
   .sumbar button span { font-size: .72rem; }
   .sumbar .s-p { background: #dcfce7; color: #166534; }
   .sumbar .s-a { background: #fee2e2; color: #991b1b; }
   .sumbar .s-e { background: #dbeafe; color: #1e40af; }
+  .sumbar .s-o { background: #ccfbf1; color: #115e59; }
   .sumbar .s-n { background: #f1f5f9; color: #475569; }
   .sumbar button.on { border-color: #0f172a; box-shadow: 0 0 0 2px #fff inset; }
   .chip { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .1rem .6rem; font-size: .75rem; font-weight: 700; white-space: nowrap; }
@@ -126,6 +129,8 @@ const CAPACITY = 50;                     // ظرفیت مجوز بهزیستی
 const DAYS = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
 const MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const STATUS = { p: 'حاضر', a: 'غایب', e: 'مرخصی' };
+// وضعیت نمایشی: p=حاضر حضوری، o=حاضر آنلاین (در دیتابیس status=p و online=true)
+const uiKey = (d) => (!d || !d.status) ? null : (d.status === 'p' && d.online ? 'o' : d.status);
 const RATING = { vg: 'بسیار خوب', g: 'خوب', m: 'متوسط', w: 'ضعیف' };
 const RATING_SCORE = { vg: 4, g: 3, m: 2, w: 1 };
 const GROUP = { even: 'زوج', odd: 'فرد' };
@@ -864,12 +869,12 @@ function renderToday() {
   const saved = {}; tAtt.filter((r) => r.class_id === c.id && r.att_date === tDate).forEach((r) => { saved[r.child_id] = r; });
   if (!draft.__key || draft.__key !== c.id + '|' + tDate) {
     draft = { __key: c.id + '|' + tDate };
-    kids.forEach((k) => { const s = saved[k.id]; draft[k.id] = s ? { status: s.status, rating: s.rating, followup: s.followup || '' } : { status: gset.has(k.id) ? 'p' : null, rating: null, followup: '' }; });
+    kids.forEach((k) => { const s = saved[k.id]; draft[k.id] = s ? { status: s.status, rating: s.rating, followup: s.followup || '', online: !!s.online } : { status: gset.has(k.id) ? 'p' : null, rating: null, followup: '', online: false }; });
   }
   const filled = kids.filter((k) => draft[k.id] && draft[k.id].status).length;
-  const cnt = { p: 0, a: 0, e: 0, n: 0 };
-  kids.forEach((k) => { cnt[(draft[k.id] && draft[k.id].status) || 'n']++; });
-  const showKid = (k) => !tFilter || ((draft[k.id] && draft[k.id].status) || 'n') === tFilter;
+  const cnt = { p: 0, o: 0, a: 0, e: 0, n: 0 };
+  kids.forEach((k) => { cnt[uiKey(draft[k.id]) || 'n']++; });
+  const showKid = (k) => !tFilter || (uiKey(draft[k.id]) || 'n') === tFilter;
   h += '<div class="card p-3 mb-3"><div class="flex items-start justify-between gap-2 flex-wrap"><div><div class="font-extrabold text-teal-900">' + esc(classTitle(c)) + ' · ' + slotLabel(c.slot) + '</div><div class="text-xs text-slate-500">' + esc(classDays(c)) + ' · ' + fa(kids.length) + ' کودک</div></div>' +
     '<div class="flex gap-2"><button class="btn text-sm" data-act="roster">مدیریت بچه‌ها</button><button class="btn text-sm" data-act="guest">➕ کودک جبرانی</button>' + (kids.length ? '<button class="btn text-sm" data-act="allp">همه حاضر</button>' : '') + '</div></div></div>';
   if (!kids.length) {
@@ -877,25 +882,26 @@ function renderToday() {
   } else {
     const sbtn = (v, n, label) => '<button type="button" class="s-' + v + (tFilter === v ? ' on' : '') + '" data-act="flt" data-v="' + v + '" aria-pressed="' + (tFilter === v) + '"><b>' + fa(n) + '</b><span>' + label + '</span></button>';
     h += '<div class="sticky top-2 z-20 mb-3"><div class="card p-2 shadow-md"><div class="sumbar" role="group" aria-label="خلاصهٔ حضور و غیاب">' +
-      sbtn('p', cnt.p, 'حاضر') + sbtn('a', cnt.a, 'غایب') + sbtn('e', cnt.e, 'مرخصی') + sbtn('n', cnt.n, 'نشده') + '</div>' +
-      (tFilter ? '<div class="text-xs text-slate-500 text-center mt-1">فقط «' + ({ p: 'حاضر', a: 'غایب', e: 'مرخصی', n: 'نشده' })[tFilter] + '»ها نمایش داده می‌شود · برای دیدن همه، دوباره روی همان عدد بزنید</div>' : '') + '</div></div>';
+      sbtn('p', cnt.p, 'حضوری') + sbtn('o', cnt.o, 'آنلاین') + sbtn('a', cnt.a, 'غایب') + sbtn('e', cnt.e, 'مرخصی') + sbtn('n', cnt.n, 'نشده') + '</div>' +
+      (tFilter ? '<div class="text-xs text-slate-500 text-center mt-1">فقط «' + ({ p: 'حاضر حضوری', o: 'حاضر آنلاین', a: 'غایب', e: 'مرخصی', n: 'نشده' })[tFilter] + '»ها نمایش داده می‌شود · برای دیدن همه، دوباره روی همان عدد بزنید</div>' : '') + '</div></div>';
     if (!kids.some(showKid)) h += '<div class="card p-6 text-center text-slate-500">کودکی با این وضعیت نیست. <button type="button" class="text-teal-700 font-bold" data-act="flt" data-v="' + tFilter + '">نمایش همه</button></div>';
     h += '<div class="space-y-2">' + kids.map((k) => {
       if (!showKid(k)) return '';
       const d = draft[k.id]; const streak = absenceStreak(tAtt, c.id, k.id, tDate);
-      const seg = (v) => '<button type="button" data-act="st" data-k="' + k.id + '" data-v="' + v + '" class="' + (d.status === v ? 'on-' + v : '') + '">' + STATUS[v] + '</button>';
+      const cur = uiKey(d);
+      const seg = (v) => '<button type="button" data-act="st" data-k="' + k.id + '" data-v="' + v + '" class="' + (cur === v ? 'on-' + v : '') + '">' + ({ p: 'حاضر حضوری', o: 'حاضر آنلاین', a: 'غایب', e: 'مرخصی' })[v] + '</button>';
       const rseg = (v) => '<button type="button" data-act="rt" data-k="' + k.id + '" data-v="' + v + '" class="' + (d.rating === v ? 'on-r' : '') + '">' + RATING[v] + '</button>';
-      return '<div class="card p-3' + (d.status ? ' st-' + d.status : '') + '"><div class="flex items-center justify-between gap-2 mb-2"><div class="min-w-0"><div class="font-bold text-lg truncate">' + esc(k.name) + '</div>' + (gset.has(k.id) ? '<div class="flex items-center gap-2"><span class="chip bg-violet-100 text-violet-800">جبرانی · روز دیگر آمده</span>' + (!saved[k.id] ? '<button type="button" class="text-red-600 text-xs font-bold min-h-[32px]" data-act="gdel" data-k="' + k.id + '">حذف</button>' : '') + '</div>' : '') + '</div>' +
+      return '<div class="card p-3' + (cur ? ' st-' + cur : '') + '"><div class="flex items-center justify-between gap-2 mb-2"><div class="min-w-0"><div class="font-bold text-lg truncate">' + esc(k.name) + '</div>' + (gset.has(k.id) ? '<div class="flex items-center gap-2"><span class="chip bg-violet-100 text-violet-800">جبرانی · روز دیگر آمده</span>' + (!saved[k.id] ? '<button type="button" class="text-red-600 text-xs font-bold min-h-[32px]" data-act="gdel" data-k="' + k.id + '">حذف</button>' : '') + '</div>' : '') + '</div>' +
         (streak >= 2 ? '<span class="chip bg-red-100 text-red-700">' + fa(streak) + ' غیبت پشت سر هم</span>' : streak === 1 ? '<span class="chip bg-amber-100 text-amber-800">جلسهٔ قبل غایب</span>' : '') + '</div>' +
-        '<div class="seg grid-cols-3">' + seg('p') + seg('a') + seg('e') + '</div>' +
-        (d.status === 'p' ? '<div class="text-xs text-slate-500 mt-3 mb-1 font-bold">عملکرد امروز</div><div class="seg grid-cols-4">' + rseg('vg') + rseg('g') + rseg('m') + rseg('w') + '</div>' : '') +
+        '<div class="seg grid-cols-2">' + seg('p') + seg('o') + '</div><div class="seg grid-cols-2 mt-1">' + seg('a') + seg('e') + '</div>' +
+        ((d.status === 'p') ? '<div class="text-xs text-slate-500 mt-3 mb-1 font-bold">عملکرد امروز</div><div class="seg grid-cols-4">' + rseg('vg') + rseg('g') + rseg('m') + rseg('w') + '</div>' : '') +
         (d.status === 'a' ? '<div class="text-xs text-red-700 mt-3 mb-1 font-bold">پیگیری غیبت' + (k.parent_phone ? ' · تلفن والدین: <bdi dir="ltr">' + esc(k.parent_phone) + '</bdi>' : '') + '</div>' +
           '<div class="flex flex-wrap gap-1 mb-2">' + FOLLOW_CHIPS.map((f) => '<button type="button" class="chip ' + (d.followup === f ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700 border border-red-100') + ' py-1.5" data-act="fchip" data-k="' + k.id + '" data-v="' + esc(f) + '">' + esc(f) + '</button>').join('') + '</div>' +
           '<input class="inp" data-act="ftext" data-k="' + k.id + '" placeholder="یا نتیجهٔ تماس را بنویسید (اختیاری)" value="' + esc(FOLLOW_CHIPS.includes(d.followup) ? '' : d.followup) + '">' : '') +
         '</div>';
     }).join('') + '</div>' +
     '<div class="sticky bottom-3 mt-3"><button class="btn btn-main w-full shadow-lg py-2" data-act="save"><span class="block">ذخیرهٔ حضور و غیاب</span><span class="block text-xs font-normal opacity-90">' +
-      (filled ? [cnt.p ? fa(cnt.p) + ' حاضر' : '', cnt.a ? fa(cnt.a) + ' غایب' : '', cnt.e ? fa(cnt.e) + ' مرخصی' : '', cnt.n ? fa(cnt.n) + ' نشده' : ''].filter(Boolean).join(' · ') : fa(kids.length) + ' کودک · هنوز وضعیتی زده نشده') +
+      (filled ? [cnt.p ? fa(cnt.p) + ' حضوری' : '', cnt.o ? fa(cnt.o) + ' آنلاین' : '', cnt.a ? fa(cnt.a) + ' غایب' : '', cnt.e ? fa(cnt.e) + ' مرخصی' : '', cnt.n ? fa(cnt.n) + ' نشده' : ''].filter(Boolean).join(' · ') : fa(kids.length) + ' کودک · هنوز وضعیتی زده نشده') +
       '</span></button></div>';
   }
   $('view').innerHTML = h;
@@ -909,7 +915,7 @@ $('view').addEventListener('click', async (e) => {
     else if (act === 'today') { tDate = todayISO(); tClass = null; draft = {}; tFilter = null; go('today'); }
     else if (act === 'cls') { tClass = +b.dataset.id; draft = {}; tFilter = null; renderToday(); }
     else if (act === 'flt') { tFilter = tFilter === b.dataset.v ? null : b.dataset.v; renderToday(); }
-    else if (act === 'st') { const d = draft[k]; d.status = d.status === b.dataset.v ? null : b.dataset.v; if (d.status !== 'p') d.rating = null; if (d.status !== 'a') d.followup = ''; renderToday(); }
+    else if (act === 'st') { const d = draft[k]; const v = b.dataset.v; const same = uiKey(d) === v; d.status = same ? null : (v === 'o' ? 'p' : v); d.online = !same && v === 'o'; if (d.status !== 'p') d.rating = null; if (d.status !== 'a') d.followup = ''; renderToday(); }
     else if (act === 'rt') { const d = draft[k]; d.rating = d.rating === b.dataset.v ? null : b.dataset.v; renderToday(); }
     else if (act === 'fchip') { const d = draft[k]; d.followup = d.followup === b.dataset.v ? '' : b.dataset.v; renderToday(); }
     else if (act === 'allp') { classKids(classById(tClass), tDate).all.forEach((x) => { if (draft[x.id] && !draft[x.id].status) draft[x.id].status = 'p'; }); renderToday(); }
@@ -981,7 +987,7 @@ async function saveAttendance(btn) {
   const now = new Date().toISOString();
   const up = kids.filter((k) => draft[k.id].status).map((k) => {
     const d = draft[k.id], s = saved[k.id], f = d.status === 'a' ? (d.followup || '').trim() : '';
-    return { class_id: c.id, child_id: k.id, trainer_id: me.id, att_date: tDate, status: d.status, rating: d.status === 'p' ? d.rating : null,
+    return { class_id: c.id, child_id: k.id, trainer_id: me.id, att_date: tDate, status: d.status, online: d.status === 'p' && !!d.online, rating: d.status === 'p' ? d.rating : null,
       followup: f || null, followup_at: f ? ((s && s.followup && s.followup_at) || now) : null, updated_at: now };
   });
   const del = kids.filter((k) => !draft[k.id].status && saved[k.id]).map((k) => saved[k.id].id);
