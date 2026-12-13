@@ -548,7 +548,7 @@ function classKids(c, iso) {
 }
 function startTrainer() {
   tDate = todayISO(); tClass = null; tFilter = null;
-  showApp(me.name, 'مربی سطح ' + fa(me.level) + ' · ' + dateLabel(todayISO()), [['today', 'کلاس امروز'], ['speech', '🗣️ گفتاردرمانی'], ['follow', '📞 پیگیری غیبت'], ['refer', '🔑 کلاس عصر'], ['children', 'بچه‌های من'], ['crafts', 'کاردستی‌ها'], ['msg', 'پیام محرمانه'], ['card', 'کارنامه من']]);
+  showApp(me.name, 'مربی سطح ' + fa(me.level) + ' · ' + dateLabel(todayISO()), [['today', 'کلاس امروز'], ['speech', '🗣️ گفتاردرمانی'], ['follow', '📞 پیگیری غیبت'], ['refer', '🔑 کلاس عصر'], ['online', '💻 کلاس آنلاین'], ['children', 'بچه‌های من'], ['crafts', 'کاردستی‌ها'], ['msg', 'پیام محرمانه'], ['card', 'کارنامه من']]);
   go('today');
 }
 async function refreshTrainerAtt() {
@@ -562,7 +562,91 @@ function updateFollowBadge() {
   b.innerHTML = '📞 پیگیری غیبت' + (n ? ' <span class="chip bg-red-600 text-white" style="padding:0 .45rem">' + fa(n) + '</span>' : '');
 }
 function daysAgo(iso) { return Math.round((new Date(todayISO()) - new Date(iso)) / 86400000); }
+
+/* ===================================================================
+   کلاس‌های آنلاین (کودکانی که حضوری نمی‌آیند)
+   =================================================================== */
+async function loadOnline(from, to){
+  return api('/rest/v1/m_online?select=*&on_date=gte.' + from + '&on_date=lte.' + to + '&order=on_date.desc,id.desc');
+}
+async function saveOnline(childId, outcome, note){
+  const today = todayISO();
+  const ex = (await api('/rest/v1/m_online?select=*&child_id=eq.' + childId + '&on_date=eq.' + today + '&trainer_id=eq.' + me.id)) [0];
+  const body = { outcome, note: (note || '').trim() || null };
+  if (ex) await api('/rest/v1/m_online?id=eq.' + ex.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body });
+  else await api('/rest/v1/m_online', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: Object.assign({ child_id: childId, trainer_id: me.id, on_date: today }, body) });
+}
+async function trainerOnline(){
+  await loadBase();
+  const t = todayISO();
+  const rows = await loadOnline(addDays(t, -14), t);
+  const kids = myKidsAll(me.id).filter((k) => k.active && k.is_online);
+  const today = rows.filter((r) => r.on_date === t && r.trainer_id === me.id);
+  const cur = (cid) => today.find((r) => r.child_id === cid);
+  const mineHist = rows.filter((r) => r.trainer_id === me.id);
+  let h = '<div class="card p-3 mb-3"><div class="font-extrab font-bold">کلاس آنلاین امروز · ' + dateLabel(t) + '</div><div class="text-xs text-slate-500">برای هر کودک آنلاین یکی از دو گزینه را بزنید. اگر همکاری نکرد، می‌توانید توضیح هم بنویسید.</div></div>';
+  if (!kids.length) h += '<div class="card p-6 text-center text-slate-500">هنوز کودکی به‌عنوان آنلاین ثبت نشده است. از مدیر بخواهید.</div>';
+  else h += kids.map((k) => {
+    const c = cur(k.id);
+    return '<div class="card p-3 mb-2"><div class="flex items-center justify-between gap-2"><div class="font-extrabold">' + esc(k.name) + '</div>' +
+      (c ? '<span class="text-xs font-bold ' + (c.outcome === 'done' ? 'text-green-700' : 'text-red-700') + '">' + (c.outcome === 'done' ? '✅ انجام شد' : '⚠️ عدم همکاری') + '</span>' : '<span class="text-xs text-slate-400">ثبت نشده</span>') + '</div>' +
+      (c && c.note ? '<div class="text-xs text-slate-600 mt-1">' + esc(c.note) + '</div>' : '') +
+      '<div class="flex gap-2 mt-2"><button class="btn flex-1" data-onl="done" data-id="' + k.id + '">✅ انجام شد</button><button class="btn flex-1" data-onl="no_coop" data-id="' + k.id + '">⚠️ عدم همکاری</button></div></div>';
+  }).join('');
+  h += '<h3 class="font-extrabold mt-5 mb-2">ثبت‌های ۱۴ روز اخیر من</h3>';
+  h += mineHist.length ? '<div class="card overflow-x-auto"><table class="t"><thead><tr><th>تاریخ</th><th>کودک</th><th>نتیجه</th><th>توضیح</th></tr></thead><tbody>' +
+    mineHist.map((r) => { const k = childById(r.child_id); return '<tr><td class="num">' + dateLabel(r.on_date) + '</td><td>' + esc(k ? k.name : '—') + '</td><td class="' + (r.outcome === 'done' ? 'text-green-700' : 'text-red-700') + ' font-bold">' + (r.outcome === 'done' ? 'انجام شد' : 'عدم همکاری') + '</td><td class="text-xs">' + esc(r.note || '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+    : '<p class="text-sm text-slate-400">چیزی ثبت نشده</p>';
+  $('view').innerHTML = h;
+}
+async function adminOnline(){
+  await loadBase();
+  const t = todayISO();
+  const rows = await loadOnline(addDays(t, -60), t);
+  const coop = rows.filter((r) => r.outcome === 'no_coop');
+  const byChild = new Map();
+  coop.forEach((r) => { if (!byChild.has(r.child_id)) byChild.set(r.child_id, []); byChild.get(r.child_id).push(r); });
+  const groups = [...byChild.entries()].sort((a, b) => b[1].length - a[1].length);
+  const openN = coop.filter((r) => !r.reviewed_at).length;
+  const kids = D.children.filter((k) => k.active).sort(byName);
+  let h = '<div class="card p-3 mb-3"><div class="font-extrab font-bold mb-2">کودکان آنلاین</div><div class="text-xs text-slate-500 mb-2">کودکانی را که آنلاین فعالیت می‌کنند علامت بزنید. فقط این‌ها در برگه‌ی مربی نشان داده می‌شوند.</div>' +
+    '<div class="flex flex-wrap gap-2">' + kids.map((k) => '<label class="flex items-center gap-1 border rounded-lg px-2 py-1 text-sm"><input type="checkbox" data-onflag="' + k.id + '"' + (k.is_online ? ' checked' : '') + '> ' + esc(k.name) + '</label>').join('') + '</div></div>';
+  h += '<div class="card p-3 mb-3"><div class="font-extrab font-bold">عدم همکاری (۶۰ روز اخیر)</div><div class="text-sm mt-1">کل: <b>' + fa(coop.length) + '</b> · بررسی‌نشده: <b class="text-red-700">' + fa(openN) + '</b> · کودک: <b>' + fa(byChild.size) + '</b></div></div>';
+  h += groups.length ? groups.map(([cid, rs]) => {
+    const k = childById(cid); const o = rs.filter((r) => !r.reviewed_at).length;
+    return '<div class="card p-3 mb-2"><div class="flex justify-between font-extrab"><span>' + esc(k ? k.name : '—') + '</span><span class="text-sm ' + (o ? 'text-red-700' : 'text-slate-500') + '">' + fa(rs.length) + ' بار' + (o ? ' · ' + fa(o) + ' بررسی‌نشده' : '') + '</span></div>' +
+      rs.map((r) => { const tr = trainerById(r.trainer_id); return '<div class="flex flex-wrap items-center gap-2 py-1 border-t border-slate-100 text-sm"><span class="num text-slate-500">' + dateLabel(r.on_date) + '</span><span>' + esc(tr ? tr.name : '') + '</span>' +
+        (r.note ? '<span class="text-xs text-slate-600 grow">' + esc(r.note) + '</span>' : '<span class="grow"></span>') +
+        (r.reviewed_at ? '<span class="text-xs text-green-700 font-bold">✔ بررسی شد' + (r.review_note ? ': ' + esc(r.review_note) : '') + '</span>' : '<button class="btn text-xs" data-onrev="' + r.id + '">بررسی شد</button>') + '</div>'; }).join('') + '</div>';
+  }).join('') : '<div class="card p-6 text-center text-slate-400">موردی نیست</div>';
+  $('view').innerHTML = h;
+}
+$('view').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-onl],button[data-onrev]'); if (!b) return;
+  try {
+    if (b.dataset.onl) {
+      const outcome = b.dataset.onl; const note = outcome === 'no_coop' ? prompt('توضیح (اختیاری):', '') : '';
+      if (outcome === 'no_coop' && note === null) return;
+      await saveOnline(+b.dataset.id, outcome, note || '');
+      toast('ثبت شد'); return trainerOnline();
+    }
+    if (b.dataset.onrev) {
+      const note = prompt('توضیح بررسی (اختیاری):', ''); if (note === null) return;
+      await api('/rest/v1/m_online?id=eq.' + b.dataset.onrev, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { reviewed_at: new Date().toISOString(), reviewed_by: session ? session.email : null, review_note: note.trim() || null } });
+      toast('بررسی ثبت شد'); return adminOnline();
+    }
+  } catch (err) { toast('ثبت نشد: ' + err.message, false); }
+});
+$('view').addEventListener('change', async (e) => {
+  const c = e.target.closest('input[data-onflag]'); if (!c) return;
+  try {
+    await api('/rest/v1/m_children?id=eq.' + c.dataset.onflag, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { is_online: c.checked } });
+    const k = childById(+c.dataset.onflag); if (k) k.is_online = c.checked;
+    toast(c.checked ? 'به‌عنوان آنلاین علامت خورد' : 'علامت آنلاین برداشته شد');
+  } catch (err) { c.checked = !c.checked; toast('ثبت نشد: ' + err.message, false); }
+});
 const TRAINER = {
+  online: () => trainerOnline(),
   async today() {
     await loadBase(); await refreshTrainerAtt();
     const list = classesOnDate(me.id, tDate);
@@ -1161,7 +1245,7 @@ async function startAdmin() {
   if (ok !== true) { clearSession(); throw new Error('این ایمیل دسترسی مدیریت سیستم صبح را ندارد.'); }
   isAdmin = true; await loadBase();
   const tj = jOf(todayISO()); aMonth = { jy: tj.jy, jm: tj.jm }; aDate = todayISO();
-  showApp('پنل مدیریت نوبت صبح', session.email, [['day', 'امروز'], ['speech', '🗣️ گفتاردرمانی'], ['follow', 'پیگیری‌ها'], ['refs', '🔑 کلاس عصر'], ['msgs', 'پیام‌ها'], ['score', 'کارنامهٔ مربی‌ها'], ['crafts', 'کاردستی‌ها'], ['month', 'آمار ماهانه'], ['kids', 'کودکان']]);
+  showApp('پنل مدیریت نوبت صبح', session.email, [['day', 'امروز'], ['speech', '🗣️ گفتاردرمانی'], ['follow', 'پیگیری‌ها'], ['refs', '🔑 کلاس عصر'], ['online', '💻 آنلاین'], ['msgs', 'پیام‌ها'], ['score', 'کارنامهٔ مربی‌ها'], ['crafts', 'کاردستی‌ها'], ['month', 'آمار ماهانه'], ['kids', 'کودکان']]);
   go('day'); refreshUnread();
 }
 async function refreshUnread() {
@@ -1171,6 +1255,7 @@ function monthNav() {
   return '<div class="card p-3 mb-3 flex items-center justify-between gap-2"><button class="btn" data-am="-1" aria-label="ماه قبل">›</button><div class="font-extrabold">' + MONTHS[aMonth.jm - 1] + ' ' + faStr(aMonth.jy) + '</div><button class="btn" data-am="1" aria-label="ماه بعد">‹</button></div>';
 }
 const ADMIN = {
+  online: () => adminOnline(),
   async day() {
     await loadBase(); const rows = await loadAtt(aDate, aDate);
     let h = '<div class="card p-3 mb-3 flex items-center justify-between gap-2"><button class="btn" data-ad="-1" aria-label="روز قبل">›</button><div class="text-center"><div class="font-extrabold">' + dateLabel(aDate) + '</div><div class="text-xs text-slate-500">' + (aDate === todayISO() ? 'امروز' : '<button class="text-teal-700 font-bold" data-ad="0">برگشت به امروز</button>') + '</div></div><button class="btn" data-ad="1" aria-label="روز بعد">‹</button></div>';
