@@ -584,7 +584,7 @@ async function trainerOnline(){
   const today = rows.filter((r) => r.on_date === t && r.trainer_id === me.id);
   const cur = (cid) => today.find((r) => r.child_id === cid);
   const mineHist = rows.filter((r) => r.trainer_id === me.id);
-  let h = '<div class="card p-3 mb-3"><div class="font-extrab font-bold">کلاس آنلاین امروز · ' + dateLabel(t) + '</div><div class="text-xs text-slate-500">برای هر کودک آنلاین یکی از دو گزینه را بزنید. اگر همکاری نکرد، می‌توانید توضیح هم بنویسید.</div></div>';
+  let h = '<div class="card p-3 mb-3"><div class="font-extrab font-bold">کلاس آنلاین امروز · ' + dateLabel(t) + '</div><div class="text-xs text-slate-500">برای هر کودک آنلاین یکی از دو گزینه را بزنید. اگر همکاری نکرد، می‌توانید توضیح هم بنویسید.</div><div class="text-xs text-slate-500 mt-1">اگر کودک آنلاین ندارید، از بخش «بچه‌های من» تیک آنلاین بزنید. کودکانی که نه آنلاین‌اند نه حضوری، در همان بخش برای پیگیری مشخص می‌شوند.</div></div>';
   if (!kids.length) h += '<div class="card p-6 text-center text-slate-500">هنوز کودکی به‌عنوان آنلاین ثبت نشده است. از مدیر بخواهید.</div>';
   else h += kids.map((k) => {
     const c = cur(k.id);
@@ -638,6 +638,15 @@ $('view').addEventListener('click', async (e) => {
   } catch (err) { toast('ثبت نشد: ' + err.message, false); }
 });
 $('view').addEventListener('change', async (e) => {
+  const t = e.target.closest('input[data-tonl]');
+  if (t) {
+    try {
+      await api('/rest/v1/m_children?id=eq.' + t.dataset.tonl, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { is_online: t.checked } });
+      const k = childById(+t.dataset.tonl); if (k) k.is_online = t.checked;
+      toast(t.checked ? 'به‌عنوان آنلاین ثبت شد' : 'از آنلاین خارج شد');
+      return renderMyChildren();
+    } catch (err) { t.checked = !t.checked; toast('ثبت نشد: ' + err.message, false); return; }
+  }
   const c = e.target.closest('input[data-onflag]'); if (!c) return;
   try {
     await api('/rest/v1/m_children?id=eq.' + c.dataset.onflag, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { is_online: c.checked } });
@@ -661,7 +670,7 @@ const TRAINER = {
   async speech() { await loadBase(); spWeek = weekStartOf(todayISO()); spRows = await loadSpeech(spWeek); renderSpeech(); },
   async follow() { await loadBase(); await refreshTrainerAtt(); renderFollow(); },
   async refer() { await loadBase(); refCache = await loadRefs(me.id); renderRefer(); },
-  async children() { await loadBase(); renderMyChildren(); },
+  async children() { await loadBase(); await refreshTrainerAtt(); renderMyChildren(); },
   async msg() { renderMsg(); },
   async card() {
     await loadBase();
@@ -1079,9 +1088,24 @@ function openRoster() {
 }
 
 /* ---- بچه‌های من و کلاس تکی ---- */
+// کودکان مربی به‌تفکیک: آنلاین یا نیازمند پیگیری (نه آنلاین و نه حضوری در ۱۴ روز اخیر)
+function onlineSetupHtml() {
+  const kids = myKidsAll(me.id).filter((k) => k.active).sort(byName);
+  const from = addDays(todayISO(), -14);
+  const inPerson = new Set(tAtt.filter((r) => r.att_date >= from && (r.status === 'p' || r.status === 'e')).map((r) => r.child_id));
+  const need = kids.filter((k) => !k.is_online && !inPerson.has(k.id));
+  let h = '<div class="card p-3 mb-3"><div class="font-extrabold text-teal-900 mb-1">💻 کودکان آنلاین من</div>' +
+    '<div class="text-xs text-slate-500 mb-2">کودکانی را که کلاس آنلاین دارند تیک بزنید. فقط این‌ها در برگهٔ «کلاس آنلاین» نشان داده می‌شوند تا هر روز انجام یا عدم همکاری‌شان را ثبت کنید.</div>' +
+    (kids.length ? '<div class="flex flex-wrap gap-2">' + kids.map((k) => '<label class="flex items-center gap-1 border rounded-lg px-2 py-1 text-sm"><input type="checkbox" data-tonl="' + k.id + '"' + (k.is_online ? ' checked' : '') + '> ' + esc(k.name) + '</label>').join('') + '</div>' : '<div class="text-sm text-slate-400">هنوز کودکی ندارید.</div>') + '</div>';
+  h += '<div class="card p-3 mb-3"><div class="font-extrabold text-amber-800 mb-1">⚠️ نیازمند پیگیری</div>' +
+    '<div class="text-xs text-slate-500 mb-2">کودکانی که نه کلاس آنلاین دارند (تیک نخورده‌اند) و نه در ۱۴ روز اخیر در کلاس حضوری حاضر یا مرخصی بوده‌اند. با خانواده تماس بگیرید.</div>' +
+    (need.length ? '<div class="flex flex-wrap gap-1">' + need.map((k) => '<span class="chip bg-amber-100 text-amber-900">' + esc(k.name) + '</span>').join('') + '</div>' : '<div class="text-sm text-green-700">همه‌ی کودکان شما فعال‌اند.</div>') + '</div>';
+  return h;
+}
 function renderMyChildren() {
   const cls = classesOfTrainer(me.id);
-  let h = '<div class="card p-3 mb-3 flex items-center justify-between gap-2 flex-wrap"><div><div class="font-extrabold text-teal-900">کلاس‌ها و بچه‌های من</div><div class="text-xs text-slate-500">برای کودکی که در گروه همکاری نمی‌کند، کلاس تکی بسازید.</div></div><button class="btn btn-main text-sm" data-act="newsingle">کلاس تکی جدید</button></div>';
+  let h = onlineSetupHtml();
+  h += '<div class="card p-3 mb-3 flex items-center justify-between gap-2 flex-wrap"><div><div class="font-extrabold text-teal-900">کلاس‌ها و بچه‌های من</div><div class="text-xs text-slate-500">برای کودکی که در گروه همکاری نمی‌کند، کلاس تکی بسازید.</div></div><button class="btn btn-main text-sm" data-act="newsingle">کلاس تکی جدید</button></div>';
   h += cls.sort((a, b) => a.kind.localeCompare(b.kind) || String(a.day_group).localeCompare(String(b.day_group)) || a.slot.localeCompare(b.slot)).map((c) => {
     const kids = kidsOf(c.id);
     return '<div class="card p-3 mb-2"><div class="flex items-center justify-between gap-2 mb-2"><div><div class="font-bold">' + esc(classTitle(c)) + ' · ' + slotLabel(c.slot) + '</div><div class="text-xs text-slate-500">' + esc(classDays(c)) + '</div></div>' +
