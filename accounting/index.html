@@ -161,6 +161,8 @@
           </select></div>
         <div><label class="lbl">نوع مراجع</label>
           <select id="v-source" class="inp"><option value="center">مراجع مرکز</option><option value="own">مراجع خودِ درمانگر</option></select></div>
+        <div><label class="lbl">نوع مراجعه</label>
+          <select id="v-mode" class="inp"><option value="in_person">حضوری</option><option value="online">آنلاین</option></select></div>
         <div><label class="lbl">توضیح (اختیاری)</label><input id="v-note" class="inp" autocomplete="off"></div>
         <div class="col-span-2 md:col-span-4">
           <button id="v-submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-extrabold py-3 rounded-xl text-lg">✔ ثبت مراجعه</button>
@@ -315,6 +317,8 @@
         <select id="e-method" class="inp"><option value="cash">نقدی</option><option value="card_mellat">کارتخوان ملت</option><option value="card_refah">کارتخوان رفاه</option><option value="card" id="e-method-old" hidden>کارتخوان (بانک نامشخص)</option><option value="transfer">کارت‌به‌کارت</option><option value="unpaid">پرداخت‌نشده</option></select></div>
       <div><label class="lbl">نوع مراجع</label>
         <select id="e-source" class="inp"><option value="center">مراجع مرکز</option><option value="own">مراجع خودِ درمانگر</option></select></div>
+      <div><label class="lbl">نوع مراجعه</label>
+        <select id="e-mode" class="inp"><option value="in_person">حضوری</option><option value="online">آنلاین</option></select></div>
       <div class="col-span-2"><label class="lbl">توضیح</label><input id="e-note" class="inp"></div>
       <div class="col-span-2 flex gap-2 mt-2">
         <button class="flex-1 bg-blue-700 text-white font-bold py-2 rounded-lg">ذخیره</button>
@@ -729,7 +733,7 @@ function renderDay(visits, outId, editable) {
     '<tr><td class="font-bold"><button type="button" data-thl="' + id + '" class="text-blue-800 underline decoration-dotted font-bold">' + esc(thName(id)) + ' ▾</button></td><td class="num">' + fa(t.count) + '</td><td class="num">' + fa(t.sum) + '</td><td class="num text-red-600">' + (t.unpaid ? fa(t.unpaid) : '—') + '</td></tr>' +
     '<tr data-thlrow="' + id + '" class="hidden"><td colspan="4" class="bg-blue-50"><ol class="list-decimal pr-5 py-1 text-sm">' +
       visits.filter((v) => v.therapist_id === id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((v) =>
-        '<li class="py-0.5"><b>' + esc(v.patient_name) + '</b> <span class="text-gray-500">· ' + esc(v.service_name || '—') + ' · ' + esc(timeLabel(v.created_at)) + (v.pay_method === 'unpaid' ? ' · <span class="text-red-600">پرداخت‌نشده</span>' : '') + '</span></li>').join('') +
+        '<li class="py-0.5"><b>' + esc(v.patient_name) + '</b>' + (v.mode === 'online' ? ' <span class="text-teal-700 font-bold">💻 آنلاین</span>' : '') + ' <span class="text-gray-500">· ' + esc(v.service_name || '—') + ' · ' + esc(timeLabel(v.created_at)) + (v.pay_method === 'unpaid' ? ' · <span class="text-red-600">پرداخت‌نشده</span>' : '') + '</span></li>').join('') +
     '</ol></td></tr>').join('');
 
   const list = visits.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
@@ -790,7 +794,7 @@ $('visit-form').addEventListener('submit', async (e) => {
   try {
     await api('/rest/v1/acc_visits', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: {
       visit_date: todayISO(), therapist_id: tid, service_id: sid, service_name: svc ? svc.name : null,
-      patient_name: patient, amount, source: $('v-source').value, pay_method: $('v-method').value, note: $('v-note').value.trim() || null
+      patient_name: patient, amount, source: $('v-source').value, pay_method: $('v-method').value, note: $('v-note').value.trim() || null, mode: $('v-mode').value
     }});
     lastTherapistId = tid;
     $('v-patient').value = ''; $('v-note').value = ''; $('v-amount').value = '';
@@ -821,7 +825,7 @@ async function onListClick(e, reload) {
     $('e-therapist').innerHTML = optionsHTML(therapists, v.therapist_id, true);
     $('e-service').innerHTML = '<option value="">— بدون خدمت —</option>' + optionsHTML(services, v.service_id, true);
     $('e-patient').value = v.patient_name; $('e-amount').value = v.amount.toLocaleString('en-US');
-    $('e-method-old').hidden = v.pay_method !== 'card'; $('e-method').value = v.pay_method; $('e-source').value = v.source; $('e-note').value = v.note || '';
+    $('e-method-old').hidden = v.pay_method !== 'card'; $('e-method').value = v.pay_method; $('e-source').value = v.source; $('e-mode').value = v.mode || 'in_person'; $('e-note').value = v.note || '';
     $('edit-modal').classList.remove('hidden');
   }
 }
@@ -837,7 +841,7 @@ $('edit-form').addEventListener('submit', async (e) => {
   try {
     await api('/rest/v1/acc_visits?id=eq.' + editingId, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: {
       therapist_id: parseInt($('e-therapist').value, 10), patient_name: $('e-patient').value.trim(), service_id: sid,
-      service_name: svc ? svc.name : null, amount, pay_method: $('e-method').value, source: $('e-source').value, note: $('e-note').value.trim() || null
+      service_name: svc ? svc.name : null, amount, pay_method: $('e-method').value, source: $('e-source').value, mode: $('e-mode').value, note: $('e-note').value.trim() || null
     }});
     $('edit-modal').classList.add('hidden'); toast('ذخیره شد'); if (editingSource) editingSource();
   } catch (err) { toast('ذخیره نشد: ' + err.message, false); }

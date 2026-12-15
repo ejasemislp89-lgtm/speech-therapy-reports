@@ -133,6 +133,8 @@
       <div class="grid grid-cols-2 gap-3">
         <div><label class="lbl">نوع خدمت</label>
           <select id="sf-service" class="inp"><option value="">—</option><option>گفتاردرمانی</option><option>کاردرمانی</option><option>روانشناسی</option><option>ارزیابی</option></select></div>
+        <div><label class="lbl">نوع مراجعه</label>
+          <select id="sf-mode" class="inp"><option value="in_person">حضوری</option><option value="online">آنلاین</option></select></div>
         <div><label class="lbl">وضعیت نوبت</label>
           <select id="sf-status" class="inp"><option value="">—</option><option>قطعی</option><option>نیازمند تأیید</option><option>انجام شد</option><option>کنسلی</option><option>استراحت</option></select></div>
       </div>
@@ -371,7 +373,7 @@ const arrBtn = (r, tid, i, d) => canArrive(r) ? '<button type="button" class="ar
 function cellHTML(tid, i, r){
   if(!r || (!r.client_name && !r.status)) return '<div class="flex items-stretch gap-1 no-print"><button class="cellbtn" style="flex:1;min-width:0;width:auto" data-t="'+tid+'" data-i="'+i+'">＋ خالی</button>'
     + '<button type="button" class="insbtn" data-ins="1" data-t="'+tid+'" data-i="'+i+'" title="گزینه‌های این ساعت" aria-label="گزینه‌های این ساعت">⋯</button></div>';
-  const bits = [r.service].filter(Boolean).map(esc).join(' · ');
+  const bits = [r.mode === 'online' ? '💻 آنلاین' : '', r.service].filter(Boolean).map(esc).join(' · ');
   return '<div class="flex items-stretch gap-1"><button class="flex-1 min-w-0 text-right slot '+stClass(r.status)+' bg-white rounded-lg px-2 py-1.5 border border-slate-200" data-t="'+tid+'" data-i="'+i+'">'
     + '<div class="num text-xs font-extrabold text-teal-700">🕐 '+toFa(SLOTS[i-1])+'</div>'
     + '<div class="font-extrabold text-slate-800 text-sm">'+esc(r.client_name || '—')+(r.status?' <span class="pill">'+esc(r.status)+'</span>':'')+'</div>'
@@ -467,7 +469,7 @@ function openSlot(tid, i, dateISO){
     .map(t => '<option value="'+t.id+'"'+(t.id === tid ? ' selected' : '')+'>'+esc(t.name)+'</option>').join('');
   $('sf-slot').innerHTML = SLOTS.map((s, k) => '<option value="'+(k+1)+'"'+(k+1 === i ? ' selected' : '')+'>'+toFa(s)+'</option>').join('');
   $('sm-title').textContent = r.id ? ('ویرایش نوبت · ' + fullLabel(d)) : ('ثبت نوبت · ' + (i ? slotStart(i) + ' · ' : '') + fullLabel(d));
-  $('sf-name').value = r.client_name || ''; $('sf-service').value = r.service || '';
+  $('sf-name').value = r.client_name || ''; $('sf-service').value = r.service || ''; $('sf-mode').value = r.mode || 'in_person';
   $('sf-status').value = r.status || ''; $('sf-note').value = r.note || '';
   $('sf-clear').classList.toggle('hidden', !r.id);
   $('sf-insert').classList.toggle('hidden', !(r.id && (r.client_name || r.status)));
@@ -517,7 +519,7 @@ function runFrom(rows, from){
   return run;
 }
 const asRow = (r, tid, date, slot) => ({ therapist_id: tid, appt_date: date, slot_index: slot,
-  client_name: r.client_name || null, service: r.service || null, status: r.status || null, note: r.note || null });
+  client_name: r.client_name || null, service: r.service || null, mode: r.mode || 'in_person', status: r.status || null, note: r.note || null });
 const upsertRows = (rows) => api('/rest/v1/sch_appointments?on_conflict=therapist_id,appt_date,slot_index',
   { method:'POST', headers:{Prefer:'resolution=merge-duplicates,return=minimal'}, body: rows });
 
@@ -541,7 +543,7 @@ $('sf-insert').addEventListener('click', () => {
   $('sm-title').textContent = 'افزودن نوبت جدید · ساعت ' + slotStart(ed.i) + ' · ' + fullLabel(ed.date);
   $('sf-th').value = String(ed.tid); $('sf-slot').value = String(ed.i);
   $('sf-th').disabled = true; $('sf-slot').disabled = true;
-  ['sf-name','sf-note'].forEach(id => $(id).value = ''); $('sf-service').value = ''; $('sf-status').value = 'قطعی';
+  ['sf-name','sf-note'].forEach(id => $(id).value = ''); $('sf-service').value = ''; $('sf-mode').value = 'in_person'; $('sf-status').value = 'قطعی';
   $('sf-clear').classList.add('hidden'); $('sf-insert').classList.add('hidden'); $('sf-insnote').classList.remove('hidden');
   setTimeout(() => $('sf-name').focus(), 50);
 });
@@ -559,7 +561,7 @@ $('slot-form').addEventListener('submit', async (e) => {
     if(clash && !confirm('این ساعت برای «' + (clash.client_name || clash.status) + '» پر است. جایگزین شود؟')) return;
   }
   const body = { therapist_id: tid, appt_date: editing.date, slot_index: slot,
-    client_name: name || null, service: $('sf-service').value || null,
+    client_name: name || null, service: $('sf-service').value || null, mode: $('sf-mode').value || 'in_person',
     status: $('sf-status').value || null, note: $('sf-note').value.trim() || null };
   const btn = $('sf-save'); btn.disabled = true;
   try {
@@ -749,7 +751,7 @@ $('b-copy').addEventListener('click', async () => {
     const taken = new Set(dayRows.filter(r => r.client_name || r.status).map(r => r.therapist_id+'|'+r.slot_index));
     const rows = prev.filter(r => (r.client_name || r.status) && r.status !== 'کنسلی' && !taken.has(r.therapist_id+'|'+r.slot_index))
       .map(r => ({ therapist_id:r.therapist_id, appt_date:curDate, slot_index:r.slot_index, client_name:r.client_name,
-                   service:r.service, status:(r.status === 'انجام شد' ? 'قطعی' : r.status), note:null }));
+                   service:r.service, mode:r.mode || 'in_person', status:(r.status === 'انجام شد' ? 'قطعی' : r.status), note:null }));
     if(!rows.length) return toast('چیزی برای کپی نبود', false);
     await api('/rest/v1/sch_appointments?on_conflict=therapist_id,appt_date,slot_index',
       { method:'POST', headers:{Prefer:'resolution=merge-duplicates,return=minimal'}, body: rows });
