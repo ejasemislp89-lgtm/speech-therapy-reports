@@ -8,37 +8,46 @@
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
-  body { font-family: 'Vazirmatn', sans-serif; background: #eef2f7; color: #14213d; }
-  .card { background: #fff; border-radius: 1rem; border: 1px solid #e2e8f0; }
-  .inp { width: 100%; border: 2px solid #e2e8f0; border-radius: .75rem; padding: .6rem .8rem; background: #f8fafc; font-size: 16px; }
-  .inp:focus { outline: none; border-color: #0f766e; background: #fff; }
-  .lbl { display: block; font-weight: 700; color: #334155; margin-bottom: .3rem; font-size: .875rem; }
-  .btn { min-height: 44px; border-radius: .75rem; font-weight: 700; padding: 0 1rem; border: 1px solid #cbd5e1; background: #fff; }
-  .btn-main { background: #0f766e; border-color: #0f766e; color: #fff; }
-  .btn-main:disabled { opacity: .6; }
-  .tab { min-height: 44px; padding: 0 1rem; border-radius: .75rem; font-weight: 700; white-space: nowrap; background: #fff; border: 1px solid #e2e8f0; color: #475569; }
-  .tab.on { background: #0f766e; border-color: #0f766e; color: #fff; }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
-  .seg button { min-height: 42px; border-radius: .6rem; font-weight: 700; font-size: .85rem; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; }
-  .seg button.on-p { background: #15803d; border-color: #15803d; color: #fff; }
-  .seg button.on-a { background: #dc2626; border-color: #dc2626; color: #fff; }
-  .seg button.on-e { background: #2563eb; border-color: #2563eb; color: #fff; }
-  .card.st-p { background: #f0fdf4; border-color: #86efac; }
-  .card.st-a { background: #fef2f2; border-color: #fca5a5; }
-  .card.st-e { background: #eff6ff; border-color: #93c5fd; }
-  .sumbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
-  .sumbar div { border-radius: .75rem; padding: .45rem .2rem; text-align: center; font-weight: 700; font-size: .75rem; }
-  .sumbar b { display: block; font-size: 1.3rem; font-weight: 800; }
-  .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: .1rem .6rem; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+  :root { --navy: #1e2a44; --gold: #d97706; --paper: #f5f1e8; --ink: #1c1917; }
+  body { font-family: 'Vazirmatn', sans-serif; background: var(--paper); color: var(--ink); }
+  .panel { background: #fffdf8; border: 1px solid #e7e0d0; border-radius: 1.1rem; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .inp { width: 100%; border: 2px solid #e7e0d0; border-radius: .7rem; padding: .6rem .8rem; background: #fff; font-size: 16px; }
+  .inp:focus { outline: none; border-color: var(--gold); }
+  .lbl { display: block; font-weight: 700; color: #57534e; margin-bottom: .3rem; font-size: .85rem; }
+  .btn { min-height: 44px; border-radius: .7rem; font-weight: 700; padding: 0 1rem; border: 1px solid #d6cfbd; background: #fff; }
+  .btn-navy { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .btn-navy:disabled { opacity: .5; }
+  .pill { min-height: 40px; padding: 0 1rem; border-radius: 999px; font-weight: 700; background: transparent; color: #57534e; border: 1px solid transparent; }
+  .pill.on { background: var(--navy); color: #fff; }
+  .navbar { background: var(--navy); color: #fff; border-radius: 1.1rem; }
+  /* حضور و غیاب: جدول */
+  .roster { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .roster th { font-size: .75rem; color: #78716c; font-weight: 700; padding: .4rem 0; text-align: center; }
+  .roster th:first-child, .roster td:first-child { text-align: right; }
+  .roster td { padding: .5rem 0; border-top: 1px dashed #e7e0d0; text-align: center; }
+  .roster td:first-child { font-weight: 700; }
+  .dot { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #d6cfbd; background: #fff; font-size: 1rem; font-weight: 800; color: #78716c; }
+  .dot.p { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .dot.a { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .dot.e { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .chips span { font-size: .8rem; font-weight: 700; border-radius: .5rem; padding: .2rem .55rem; background: #efe9da; color: #44403c; }
+  /* کیس‌ها: خانه‌ها */
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45rem; }
+  .slot { min-height: 62px; border-radius: .7rem; border: 2px dashed #d6cfbd; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .75rem; color: #a8a29e; padding: .25rem; }
+  .slot.filled { border: 2px solid var(--gold); background: #fef3c7; color: #1c1917; font-weight: 700; font-size: .8rem; line-height: 1.3; }
+  .slot.sel { border-color: var(--navy); box-shadow: 0 0 0 3px #c7d2e6; }
+  .slot .n { font-size: .65rem; color: #78716c; font-weight: 700; }
+  .disc-h { font-weight: 800; color: var(--navy); }
   .hidden { display: none !important; }
-  :focus-visible { outline: 3px solid #14b8a6; outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 </style>
 </head>
 <body class="min-h-screen pb-16">
 
 <!-- ================= ورود ================= -->
 <div id="login-view" class="max-w-sm mx-auto mt-10 px-4">
-  <div class="card p-6">
+  <div class="panel p-6">
     <div class="text-center mb-6">
       <h1 class="text-xl font-extrabold text-teal-900">مسئول فنی نوبت صبح</h1>
       <p class="text-slate-500 text-sm mt-1">حضور و غیاب، شهریه و کیس‌های روز</p>
@@ -53,27 +62,27 @@
 
 <!-- ================= برنامه ================= -->
 <div id="app-view" class="hidden max-w-3xl mx-auto px-3 pt-3">
-  <header class="card p-3 flex items-center justify-between gap-2 mb-3">
+  <header class="navbar p-4 mb-3 flex items-center justify-between gap-2">
     <div class="min-w-0">
-      <div class="font-extrabold text-teal-900">مسئول فنی نوبت صبح</div>
-      <div class="text-xs text-slate-500">فقط تایم صبح</div>
+      <div class="text-xs opacity-70">تایم صبح</div>
+      <div class="font-extrabold text-lg">مسئول فنی</div>
     </div>
-    <button id="logout-btn" class="text-red-600 font-bold text-sm px-2 min-h-[44px]">خروج</button>
+    <button id="logout-btn" class="text-amber-300 font-bold text-sm px-2 min-h-[44px]">خروج</button>
   </header>
 
-  <div class="card p-3 mb-3 flex items-center justify-between gap-2">
-    <button id="prev-day" class="btn" type="button" aria-label="روز قبل">›</button>
-    <div class="text-center min-w-0">
-      <div class="font-extrabold text-teal-900" id="day-label"></div>
-      <button id="today-btn" class="text-xs text-teal-700 underline" type="button">برگشت به امروز</button>
-    </div>
+  <div class="panel p-2 mb-3 flex items-center justify-between gap-2">
     <button id="next-day" class="btn" type="button" aria-label="روز بعد">‹</button>
+    <div class="text-center min-w-0">
+      <div class="font-extrabold" id="day-label"></div>
+      <button id="today-btn" class="text-xs text-amber-700 font-bold" type="button">برگشت به امروز</button>
+    </div>
+    <button id="prev-day" class="btn" type="button" aria-label="روز قبل">›</button>
   </div>
 
-  <nav id="tabs" class="flex gap-2 overflow-x-auto pb-2 mb-3">
-    <button class="tab on" data-tab="att" type="button">حضور و غیاب</button>
-    <button class="tab" data-tab="pay" type="button">شهریه</button>
-    <button class="tab" data-tab="cases" type="button">کیس‌های روز</button>
+  <nav id="tabs" class="flex gap-1 mb-3 panel p-1">
+    <button class="pill on flex-1" data-tab="att" type="button">حضور</button>
+    <button class="pill flex-1" data-tab="pay" type="button">شهریه</button>
+    <button class="pill flex-1" data-tab="cases" type="button">کیس‌ها</button>
   </nav>
   <main id="view"></main>
 </div>
@@ -200,12 +209,13 @@ $('today-btn').addEventListener('click', () => { state.day = todayISO(); loadDay
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   state.tab = b.dataset.tab;
-  document.querySelectorAll('#tabs .tab').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#tabs .pill').forEach((x) => x.classList.toggle('on', x === b));
   if (state.tab === 'pay') { $('view').innerHTML = '<p class="text-center text-slate-500 p-6">در حال بارگذاری...</p>'; loadPayments().then(render).catch((err) => toast(errText(err), false)); return; }
   render();
 });
 
 async function loadDay() {
+  state.caseOpen = null;
   $('day-label').textContent = dayLabel(state.day);
   $('view').innerHTML = '<p class="text-center text-slate-500 p-6">در حال بارگذاری...</p>';
   try {
@@ -233,20 +243,17 @@ function renderAtt() {
   const counts = { p: 0, a: 0, e: 0, n: 0 };
   kids.forEach((k) => { counts[state.attDraft[k.id] || 'n']++; });
   const changed = kids.some((k) => (state.attDraft[k.id] || null) !== (state.att[k.id] ? state.att[k.id].status : null));
-  let h = '<div class="card p-3 mb-3"><div class="sumbar">' +
-    '<div class="bg-green-100 text-green-800"><b>' + fa(counts.p) + '</b>حاضر</div>' +
-    '<div class="bg-red-100 text-red-800"><b>' + fa(counts.a) + '</b>غایب</div>' +
-    '<div class="bg-blue-100 text-blue-800"><b>' + fa(counts.e) + '</b>مرخصی</div>' +
-    '<div class="bg-slate-100 text-slate-600"><b>' + fa(counts.n) + '</b>نشده</div></div></div>';
-  if (!kids.length) h += '<div class="card p-6 text-center text-slate-500">کودکی برای نمایش نیست.</div>';
-  h += kids.map((k) => {
-    const s = state.attDraft[k.id] || null;
-    const seg = (v, label) => '<button type="button" data-att="' + k.id + '" data-v="' + v + '" class="' + (s === v ? 'on-' + v : '') + '">' + label + '</button>';
-    return '<div class="card p-3 mb-2' + (s ? ' st-' + s : '') + '"><div class="font-extrabold mb-2">' + esc(k.name) + '</div>' +
-      '<div class="seg">' + seg('p', 'حاضر') + seg('a', 'غایب') + seg('e', 'مرخصی') + '</div></div>';
-  }).join('');
-  h += '<button id="att-save" class="btn btn-main w-full mt-3" type="button"' + (changed && !state.saving ? '' : ' disabled') + '>' +
-    (state.saving ? 'در حال ذخیره...' : (changed ? 'ذخیرهٔ حضور و غیاب' : 'ذخیره شد')) + '</button>';
+  let h = '<div class="panel p-3 mb-3"><div class="chips">' +
+    '<span>حاضر ' + fa(counts.p) + '</span><span>غایب ' + fa(counts.a) + '</span><span>مرخصی ' + fa(counts.e) + '</span><span>نشده ' + fa(counts.n) + '</span></div></div>';
+  if (!kids.length) { $('view').innerHTML = h + '<div class="panel p-6 text-center text-stone-500">کودکی برای نمایش نیست.</div>'; return; }
+  h += '<div class="panel p-3"><table class="roster"><thead><tr><th>کودک</th><th>حاضر</th><th>غایب</th><th>مرخصی</th></tr></thead><tbody>' +
+    kids.map((k) => {
+      const s = state.attDraft[k.id] || null;
+      const dot = (v, sym) => '<button type="button" class="dot ' + (s === v ? v : '') + '" data-att="' + k.id + '" data-v="' + v + '" aria-label="' + sym + '">' + (s === v ? '✓' : '') + '</button>';
+      return '<tr><td>' + esc(k.name) + '</td><td>' + dot('p') + '</td><td>' + dot('a') + '</td><td>' + dot('e') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  h += '<button id="att-save" class="btn btn-navy w-full mt-3" type="button"' + (changed && !state.saving ? '' : ' disabled') + '>' +
+    (state.saving ? 'در حال ذخیره...' : (changed ? 'ثبت حضور و غیاب' : 'ثبت شده')) + '</button>';
   $('view').innerHTML = h;
 }
 $('view').addEventListener('click', async (e) => {
@@ -263,8 +270,9 @@ $('view').addEventListener('click', async (e) => {
   if (cd) return delCase(cd.dataset.cdel);
   const pm = e.target.closest('[data-pm]');
   if (pm) { const d = +pm.dataset.pm; const m = state.payMonth; let jy = m.jy, jm = m.jm + d; if (jm < 1) { jm = 12; jy--; } if (jm > 12) { jm = 1; jy++; } state.payMonth = { jy, jm }; loadPayments().then(renderPay).catch((err) => toast(errText(err), false)); return; }
-  const dc = e.target.closest('[data-dsel]');
-  if (dc) { state.cSel = dc.dataset.dsel; return renderCases(); }
+  const co = e.target.closest('[data-copen]');
+  if (co) { const [d, i] = co.dataset.copen.split('|'); state.caseOpen = { disc: d, slot: +i }; return renderCases(); }
+  if (e.target.closest('#c-cancel')) { state.caseOpen = null; return renderCases(); }
 });
 
 async function saveAtt() {
@@ -295,19 +303,19 @@ function renderPay() {
     '<button class="btn" data-pm="-1" type="button">‹ ماه قبل</button>' +
     '<div class="font-extrabold text-teal-900">شهریهٔ ' + esc(label) + '</div>' +
     '<button class="btn" data-pm="1" type="button">ماه بعد ›</button></div>';
-  h += '<form id="pay-form" class="card p-4 mb-3 space-y-3">' +
+  h += '<form id="pay-form" class="panel p-4 mb-3 space-y-3">' +
     '<div class="font-extrabold text-teal-900">ثبت پرداخت شهریه</div>' +
     '<div><label class="lbl" for="p-child">نام کودک</label><input id="p-child" class="inp" list="kids-list" autocomplete="off" required><datalist id="kids-list">' + state.children.map((k) => '<option value="' + esc(k.name) + '">').join('') + '</datalist></div>' +
     '<div class="grid grid-cols-2 gap-3"><div><label class="lbl" for="p-amount">مبلغ (تومان)</label><input id="p-amount" class="inp" dir="ltr" inputmode="numeric" required></div>' +
     '<div><label class="lbl" for="p-method">روش پرداخت</label><select id="p-method" class="inp"><option value="cash">نقدی</option><option value="card">کارت‌خوان</option><option value="transfer">کارت‌به‌کارت</option></select></div></div>' +
     '<div class="grid grid-cols-2 gap-3"><div><label class="lbl" for="p-month">شهریهٔ ماه</label><select id="p-month" class="inp">' + [0, 1, 2].map((i) => { let jm = m.jm + i, jy = m.jy; if (jm > 12) { jm -= 12; jy++; } return '<option value="' + jy + '-' + jm + '"' + (i === 0 ? ' selected' : '') + '>' + monthLabel(jy, jm) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="lbl" for="p-note">توضیح</label><input id="p-note" class="inp" autocomplete="off"></div></div>' +
-    '<button class="btn btn-main w-full" type="submit">ثبت پرداخت</button></form>';
-  h += '<div class="card p-3 mb-2 flex items-center justify-between"><span class="text-slate-600">' + fa(rows.length) + ' پرداخت</span><span class="font-extrabold text-teal-900">جمع: ' + money(total) + '</span></div>';
-  h += rows.length ? rows.map((r) => '<div class="card p-3 mb-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold">' + esc(r.child_name) + '</div>' +
+    '<button class="btn btn-navy w-full" type="submit">ثبت پرداخت</button></form>';
+  h += '<div class="panel p-3 mb-2 flex items-center justify-between"><span class="text-slate-600">' + fa(rows.length) + ' پرداخت</span><span class="font-extrabold text-teal-900">جمع: ' + money(total) + '</span></div>';
+  h += rows.length ? rows.map((r) => '<div class="panel p-3 mb-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold">' + esc(r.child_name) + '</div>' +
     '<div class="text-xs text-slate-500">' + esc(METHOD[r.method] || r.method) + ' · ' + esc(r.for_month) + (r.note ? ' · ' + esc(r.note) : '') + '</div></div>' +
     '<div class="text-left shrink-0"><div class="font-extrabold">' + money(r.amount) + '</div><button class="text-red-600 text-xs font-bold" data-pdel="' + r.id + '" type="button">حذف</button></div></div>').join('')
-    : '<div class="card p-6 text-center text-slate-500">پرداختی در این ماه ثبت نشده است.</div>';
+    : '<div class="panel p-6 text-center text-stone-500">پرداختی در این ماه ثبت نشده است.</div>';
   $('view').innerHTML = h;
   $('pay-form').addEventListener('submit', savePayment);
 }
@@ -333,39 +341,46 @@ async function delPayment(id) {
   catch (err) { toast(errText(err), false); }
 }
 
-/* ================= کیس‌های روز ================= */
+/* ================= کیس‌های روز (هر رشته ۱۰ خانه) ================= */
+const SLOTS = 10;
 function renderCases() {
-  const sel = state.cSel || 'speech';
-  const list = state.cases.filter((c) => c.discipline === sel);
-  let h = '<div class="grid grid-cols-3 gap-2 mb-3">' + Object.keys(DISC).map((d) => {
-    const rs = state.cases.filter((c) => c.discipline === d);
-    const sess = rs.reduce((s, c) => s + c.sessions, 0);
-    return '<button type="button" data-dsel="' + d + '" class="card p-2 text-center ' + (d === sel ? 'border-2 border-teal-700' : '') + '"><div class="font-bold text-sm">' + DISC[d] + '</div>' +
-      '<div class="text-xs text-slate-500">' + fa(rs.length) + ' مراجع · ' + fa(sess) + ' جلسه</div></button>';
-  }).join('') + '</div>';
-  h += '<form id="case-form" class="card p-4 mb-3 space-y-3"><div class="font-extrabold text-teal-900">ثبت کیس — ' + DISC[sel] + '</div>' +
-    '<div><label class="lbl" for="c-name">نام مراجع</label><input id="c-name" class="inp" list="kids-list" autocomplete="off" required></div>' +
-    '<div class="grid grid-cols-2 gap-3"><div><label class="lbl" for="c-sess">تعداد جلسه</label><input id="c-sess" type="number" min="1" value="1" class="inp" dir="ltr" required></div>' +
-    '<div><label class="lbl" for="c-note">توضیح</label><input id="c-note" class="inp" autocomplete="off"></div></div>' +
-    '<button class="btn btn-main w-full" type="submit">ثبت کیس</button></form>';
-  h += list.length ? list.map((c) => '<div class="card p-3 mb-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold">' + esc(c.patient_name) + '</div>' +
-    '<div class="text-xs text-slate-500">' + fa(c.sessions) + ' جلسه' + (c.note ? ' · ' + esc(c.note) : '') + '</div></div>' +
-    '<button class="text-red-600 text-xs font-bold shrink-0" data-cdel="' + c.id + '" type="button">حذف</button></div>').join('')
-    : '<div class="card p-6 text-center text-slate-500">کیسی برای ' + DISC[sel] + ' در این روز ثبت نشده است.</div>';
+  const open = state.caseOpen || null; // {disc, slot}
+  let h = '';
+  Object.keys(DISC).forEach((d) => {
+    const map = {};
+    state.cases.filter((c) => c.discipline === d && c.slot).forEach((c) => { map[c.slot] = c; });
+    const n = Object.keys(map).length;
+    h += '<div class="panel p-3 mb-3"><div class="flex items-center justify-between mb-2"><span class="disc-h">' + DISC[d] + '</span><span class="chips"><span>' + fa(n) + ' از ' + fa(SLOTS) + ' مراجعه</span></span></div><div class="slots">';
+    for (let i = 1; i <= SLOTS; i++) {
+      const c = map[i];
+      const isSel = open && open.disc === d && open.slot === i;
+      if (c) h += '<button type="button" class="slot filled' + (isSel ? ' sel' : '') + '" data-cdel="' + c.id + '" title="حذف">' + esc(c.patient_name) + '</button>';
+      else h += '<button type="button" class="slot' + (isSel ? ' sel' : '') + '" data-copen="' + d + '|' + i + '"><span class="n">' + fa(i) + '</span>+</button>';
+    }
+    h += '</div>';
+    if (open && open.disc === d) {
+      h += '<form id="case-form" class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">' +
+        '<div class="text-sm font-bold">مراجعه ' + fa(open.slot) + ' — ' + DISC[d] + '</div>' +
+        '<input id="c-name" class="inp" list="kids-list" autocomplete="off" placeholder="نام مراجع" required>' +
+        '<div class="flex gap-2"><button class="btn btn-navy flex-1" type="submit">ثبت</button><button class="btn" id="c-cancel" type="button">انصراف</button></div></form>';
+    }
+    h += '</div>';
+  });
+  h += '<datalist id="kids-list">' + state.children.map((k) => '<option value="' + esc(k.name) + '">').join('') + '</datalist>';
   $('view').innerHTML = h;
-  $('case-form').addEventListener('submit', (e) => saveCase(e, sel));
+  const f = $('case-form'); if (f) { f.addEventListener('submit', saveCase); setTimeout(() => $('c-name') && $('c-name').focus(), 0); }
 }
-async function saveCase(e, disc) {
+async function saveCase(e) {
   e.preventDefault();
+  const open = state.caseOpen; if (!open) return;
   const name = $('c-name').value.trim();
-  const sess = parseInt($('c-sess').value, 10);
   if (!name) return toast('نام مراجع را بنویسید', false);
-  if (!sess || sess < 1) return toast('تعداد جلسه درست نیست', false);
   const kid = state.children.find((k) => k.name === name);
   try {
     await api('/rest/v1/f_cases', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: {
-      case_date: state.day, discipline: disc, patient_name: name, sessions: sess, child_id: kid ? kid.id : null, note: $('c-note').value.trim() || null } });
-    toast('کیس ثبت شد');
+      case_date: state.day, discipline: open.disc, slot: open.slot, patient_name: name, sessions: 1, child_id: kid ? kid.id : null } });
+    state.caseOpen = null;
+    toast('ثبت شد');
     await loadDay(); state.tab = 'cases'; renderCases();
   } catch (err) { toast(errText(err), false); }
 }
