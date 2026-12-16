@@ -40,6 +40,7 @@
   .slot .n { font-size: .65rem; color: #78716c; font-weight: 700; }
   .disc-h { font-weight: 800; color: var(--navy); }
   .chip-btn { font-size: .7rem; border: 1px solid #d6cfbd; border-radius: 999px; padding: .15rem .55rem; background: #fff; color: #57534e; }
+  .text-navy { color: var(--navy); }
   .hidden { display: none !important; }
   :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 </style>
@@ -84,6 +85,7 @@
     <button class="pill on flex-1" data-tab="att" type="button">حضور</button>
     <button class="pill flex-1" data-tab="pay" type="button">شهریه</button>
     <button class="pill flex-1" data-tab="cases" type="button">کیس‌ها</button>
+    <button class="pill flex-1" data-tab="todo" type="button">کارهای امروز</button>
   </nav>
   <main id="view"></main>
 </div>
@@ -181,8 +183,8 @@ function errText(e) {
 }
 
 /* ---------------- وضعیت ---------------- */
-const state = { day: todayISO(), tab: 'att', children: [], att: {}, attDraft: {}, attNote: {}, showKids: false, cases: [], pay: [], payMonth: null, saving: false };
-const tabs = { att: renderAtt, pay: renderPay, cases: renderCases };
+const state = { day: todayISO(), tab: 'att', children: [], tasks: [], att: {}, attDraft: {}, attNote: {}, showKids: false, cases: [], pay: [], payMonth: null, saving: false };
+const tabs = { att: renderAtt, pay: renderPay, cases: renderCases, todo: renderTodo };
 
 /* ---------------- ورود ---------------- */
 $('login-form').addEventListener('submit', (e) => {
@@ -220,10 +222,12 @@ async function loadDay() {
   $('day-label').textContent = dayLabel(state.day);
   $('view').innerHTML = '<p class="text-center text-slate-500 p-6">در حال بارگذاری...</p>';
   try {
-    const [att, cases] = await Promise.all([
+    const [att, cases, tasks] = await Promise.all([
       api('/rest/v1/f_attendance?select=*&att_date=eq.' + state.day),
-      api('/rest/v1/f_cases?select=*&case_date=eq.' + state.day + '&order=created_at.asc')
+      api('/rest/v1/f_cases?select=*&case_date=eq.' + state.day + '&order=created_at.asc'),
+      api('/rest/v1/f_tasks?select=*&task_date=eq.' + state.day + '&order=created_at.asc')
     ]);
+    state.tasks = tasks;
     state.att = {}; att.forEach((r) => { state.att[r.child_id] = r; });
     state.attDraft = {}; state.attNote = {}; Object.keys(state.att).forEach((k) => { state.attDraft[k] = state.att[k].status; state.attNote[k] = state.att[k].note || ''; });
     state.cases = cases;
@@ -309,6 +313,8 @@ async function removeKid(id) {
 }
 $('view').addEventListener('click', async (e) => {
   if (e.target.closest('#kids-toggle')) { state.showKids = !state.showKids; return renderAtt(); }
+  const td = e.target.closest('[data-tdone]'); if (td) return toggleTask(td.dataset.tdone);
+  const tdl = e.target.closest('[data-tdel]'); if (tdl) return delTask(tdl.dataset.tdel);
   const kd = e.target.closest('[data-kdel]');
   if (kd) return removeKid(kd.dataset.kdel);
   const chip = e.target.closest('[data-chip]');
@@ -450,6 +456,47 @@ async function delCase(id) {
   if (!confirm('این کیس حذف شود؟')) return;
   try { await api('/rest/v1/f_cases?id=eq.' + id, { method: 'DELETE' }); toast('حذف شد'); await loadDay(); renderCases(); }
   catch (err) { toast(errText(err), false); }
+}
+
+/* ================= کارهای امروز ================= */
+function renderTodo() {
+  const list = state.tasks || [];
+  const open = list.filter((t) => !t.done).length;
+  let h = '<div class="panel p-4 mb-3"><div class="font-extrabold text-navy mb-2">یادداشت کار جدید</div>' +
+    '<form id="task-form" class="flex gap-2"><input id="t-title" class="inp" placeholder="مثلاً: تماس با خانوادهٔ مینا" autocomplete="off" required>' +
+    '<button class="btn btn-navy shrink-0" type="submit">افزودن</button></form></div>';
+  h += '<div class="panel p-3 mb-2"><div class="chips"><span>' + fa(open) + ' باز</span><span>' + fa(list.length - open) + ' انجام‌شده</span></div></div>';
+  if (!list.length) h += '<div class="panel p-6 text-center text-stone-500">کاری برای این روز یادداشت نشده است.</div>';
+  else h += list.map((t) => '<div class="panel p-3 mb-2 flex items-center gap-3">' +
+    '<button type="button" class="dot ' + (t.done ? 'p' : '') + '" style="width:36px;height:36px" data-tdone="' + t.id + '" aria-label="انجام شد">' + (t.done ? '✓' : '') + '</button>' +
+    '<div class="flex-1 min-w-0 ' + (t.done ? 'line-through text-stone-400' : '') + '">' + esc(t.title) + '</div>' +
+    '<button type="button" class="text-red-600 text-sm font-bold shrink-0" data-tdel="' + t.id + '">حذف</button></div>').join('');
+  $('view').innerHTML = h;
+  $('task-form').addEventListener('submit', addTask);
+}
+async function addTask(e) {
+  e.preventDefault();
+  const title = $('t-title').value.trim();
+  if (!title) return;
+  try {
+    await api('/rest/v1/f_tasks', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: { task_date: state.day, title } });
+    state.tasks = await api('/rest/v1/f_tasks?select=*&task_date=eq.' + state.day + '&order=created_at.asc');
+    renderTodo();
+  } catch (err) { toast(errText(err), false); }
+}
+async function toggleTask(id) {
+  const t = state.tasks.find((x) => String(x.id) === String(id)); if (!t) return;
+  try {
+    await api('/rest/v1/f_tasks?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { done: !t.done } });
+    t.done = !t.done; renderTodo();
+  } catch (err) { toast(errText(err), false); }
+}
+async function delTask(id) {
+  if (!confirm('این یادداشت حذف شود؟')) return;
+  try {
+    await api('/rest/v1/f_tasks?id=eq.' + id, { method: 'DELETE' });
+    state.tasks = state.tasks.filter((x) => String(x.id) !== String(id)); renderTodo();
+  } catch (err) { toast(errText(err), false); }
 }
 
 /* ---------------- شروع ---------------- */
