@@ -187,7 +187,7 @@ function errText(e) {
 }
 
 /* ---------------- وضعیت ---------------- */
-const state = { day: todayISO(), tab: 'att', children: [], tasks: [], att: {}, attDraft: {}, attNote: {}, showKids: false, cases: [], pay: [], payMonth: null, saving: false };
+const state = { day: todayISO(), tab: 'att', children: [], tasks: [], kidMenu: null, att: {}, attDraft: {}, attNote: {}, showKids: false, cases: [], pay: [], payMonth: null, saving: false };
 const tabs = { att: renderAtt, pay: renderPay, cases: renderCases, todo: renderTodo };
 
 /* ---------------- ورود ---------------- */
@@ -204,7 +204,7 @@ async function start() {
   $('login-view').classList.add('hidden'); $('app-view').classList.remove('hidden');
   const jt = jOf(state.day); state.payMonth = { jy: jt.jy, jm: jt.jm };
   try {
-    state.children = await api('/rest/v1/m_children?select=id,name&active=eq.true&order=name.asc');
+    state.children = await api('/rest/v1/m_children?select=id,name,parent_phone&active=eq.true&order=name.asc');
   } catch (e) { toast(errText(e), false); }
   await loadDay();
 }
@@ -264,7 +264,8 @@ function renderAtt() {
       kids.map((k) => {
         const s = state.attDraft[k.id] || null;
         const dot = (v, sym) => '<button type="button" class="dot ' + (s === v ? v : '') + '" data-att="' + k.id + '" data-v="' + v + '" aria-label="' + sym + '">' + (s === v ? '✓' : '') + '</button>';
-        return '<tr><td><div>' + esc(k.name) + '</div>' +
+        const menu = state.kidMenu === String(k.id) ? '<div class="flex flex-wrap gap-2 mt-1 mb-1"><button type="button" class="chip-btn" data-kedit="' + k.id + '">ویرایش نام</button><button type="button" class="chip-btn" data-kphone="' + k.id + '">ویرایش شماره</button><button type="button" class="chip-btn text-red-600" data-kdel="' + k.id + '">حذف</button></div>' : '';
+        return '<tr><td><button type="button" class="font-extrabold text-right" data-kmenu="' + k.id + '">' + esc(k.name) + ' ▾</button>' + menu +
           '<input class="inp mt-1" style="font-size:13px;padding:.35rem .55rem" data-note="' + k.id + '" value="' + esc(state.attNote[k.id] || '') + '" placeholder="توضیح: علت غیبت، تماس، مسافرت">' +
           '<div class="flex flex-wrap gap-1 mt-1">' + NOTE_CHIPS.map((c) => '<button type="button" class="chip-btn" data-chip="' + k.id + '|' + c + '">' + c + '</button>').join('') + '</div></td>' +
           '<td>' + dot('p') + '</td><td>' + dot('a') + '</td><td>' + dot('e') + '</td></tr>';
@@ -300,9 +301,25 @@ async function addKid(e) {
   try {
     await api('/rest/v1/m_children', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: { name, parent_phone: phone, active: true } });
     toast('کودک اضافه شد');
-    state.children = await api('/rest/v1/m_children?select=id,name&active=eq.true&order=name.asc');
+    state.children = await api('/rest/v1/m_children?select=id,name,parent_phone&active=eq.true&order=name.asc');
     renderAtt();
   } catch (err) { toast(errText(err), false); }
+}
+async function editKid(id, what) {
+  const k = state.children.find((x) => String(x.id) === String(id)); if (!k) return;
+  if (what === 'name') {
+    const name = (window.prompt('نام جدید کودک:', k.name) || '').trim();
+    if (!name || name === k.name) return;
+    if (state.children.some((x) => x.name === name)) return toast('این نام قبلاً در لیست است', false);
+    try { await api('/rest/v1/m_children?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name } }); toast('نام ثبت شد'); }
+    catch (err) { return toast(errText(err), false); }
+  } else {
+    const phone = (window.prompt('شماره همراه والدین (خالی = بدون شماره):', k.parent_phone || '') || '').trim() || null;
+    try { await api('/rest/v1/m_children?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { parent_phone: phone } }); toast('شماره ثبت شد'); }
+    catch (err) { return toast(errText(err), false); }
+  }
+  state.children = await api('/rest/v1/m_children?select=id,name,parent_phone&active=eq.true&order=name.asc');
+  renderAtt();
 }
 async function removeKid(id) {
   const k = state.children.find((x) => String(x.id) === String(id)); if (!k) return;
@@ -310,13 +327,19 @@ async function removeKid(id) {
   try {
     await api('/rest/v1/m_children?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { active: false } });
     toast('حذف شد');
-    state.children = await api('/rest/v1/m_children?select=id,name&active=eq.true&order=name.asc');
-    delete state.attDraft[id]; delete state.attNote[id];
+    state.children = await api('/rest/v1/m_children?select=id,name,parent_phone&active=eq.true&order=name.asc');
+    delete state.attDraft[id]; delete state.attNote[id]; state.kidMenu = null;
     renderAtt();
   } catch (err) { toast(errText(err), false); }
 }
 $('view').addEventListener('click', async (e) => {
   if (e.target.closest('#kids-toggle')) { state.showKids = !state.showKids; return renderAtt(); }
+  const km = e.target.closest('[data-kmenu]');
+  if (km) { const id = km.dataset.kmenu; state.kidMenu = state.kidMenu === id ? null : id; return renderAtt(); }
+  const ke = e.target.closest('[data-kedit]');
+  if (ke) return editKid(ke.dataset.kedit, 'name');
+  const kp = e.target.closest('[data-kphone]');
+  if (kp) return editKid(kp.dataset.kphone, 'phone');
   const td = e.target.closest('[data-tdone]'); if (td) return toggleTask(td.dataset.tdone);
   const tdl = e.target.closest('[data-tdel]'); if (tdl) return delTask(tdl.dataset.tdel);
   const kd = e.target.closest('[data-kdel]');
